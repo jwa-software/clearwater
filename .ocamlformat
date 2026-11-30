@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+# The version is pinned on purpose. ocamlformat refuses to run when it
+# disagrees with the installed binary, and a newer version reformats every
+# OCaml file; raise it by decision, not because a switch moved.
+version = 0.30.0
+profile = janestreet

@@ -1,0 +1,26 @@
+; SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
+; SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+; -noinit is not optional. JW is built without Rocq's prelude and declares
+; notations of its own, among them the arrow; with the prelude loaded beside
+; it the two sets overlap and Rocq warns at every import of the library.
+
+; Ltac2 and each layer of JW are listed one by one because each is a
+; separate theory; naming JW alone does not bring its layers in.
+; JW.Assumption, the layer of axioms, is left out on purpose: every theorem
+; here is to hold with no axiom, and a theory that cannot see the layer
+; cannot use it by accident.
+
+(rocq.theory
+ (name Clearwater)
+ (package clearwater)
+ (theories
+  Ltac2
+  JW
+  JW.Dialect
+  JW.Core
+  JW.Tactics
+  JW.Algebra
+  JW.Relation
+  JW.Data)
+ (flags :standard -noinit))

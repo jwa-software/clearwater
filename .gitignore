@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
 # Combined base ignore file.
 #
 # Patterns shared between languages (*.o, *.a, *.so, ...) are listed once, under
@@ -644,3 +647,15 @@ AGENTS.local.md
 #                   static assets in nearly every other web framework.
 #   logs coverage   Node, in bare unanchored form; both match tracked
 #                   directories elsewhere. Anchored /coverage/ is used instead.
+
+# ============================================================================
+# This repository
+# ============================================================================
+
+# The manuscript and what is built from it stay on the author's machine. The
+# numbers that it reads are in evaluation/snapshot/, which is tracked.
+/paper/
+
+# The results of every run of the evaluation. The one run that the manuscript
+# reads is copied to evaluation/snapshot/.
+/evaluation/results/
