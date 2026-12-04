@@ -69,6 +69,19 @@ Qed.
 
 End equality. (* Operand.equality *)
 
+(* An operand read under another alias: an attribute takes the alias, a
+ * constant stays as it is.
+ * [n] is the new alias and [o] the operand. Returns [o] with every alias in
+ * it replaced by [n].
+ *)
+(* Operand.set_alias *)
+(* [Ascii.String -> Operand -> Operand] *)
+Definition set_alias := fun (n : Ascii.String) (o : Operand) .
+  match o with
+  | Attribute a => Attribute (Attribute.set_alias n a)
+  | Constant v  => Constant v
+  end.
+
 (* Operands can be told apart, by [equal_to]. *)
 Instance Operand_comparable
   : Comparable Operand :=
@@ -475,6 +488,24 @@ Instance Predicate_comparable
   : Comparable Predicate :=
   {| Comparable.equal_to := equal_to
    ; Comparable.reflection := equality.reflection |}.
+
+(* A predicate read under another alias: every attribute in it takes the
+ * alias. A predicate of validity is written once, in a signature, over the
+ * name of its relation, and is read so at the alias of each scan.
+ * [n] is the new alias and [p] the predicate. Returns [p] with every alias
+ * in it replaced by [n].
+ *)
+(* Predicate.set_alias *)
+(* [Ascii.String -> Predicate -> Predicate] *)
+Fixpoint set_alias (n : Ascii.String) (p : Predicate) : Predicate :=
+  match p with
+  | Comparison c a b   => Comparison c (Operand.set_alias n a) (Operand.set_alias n b)
+  | IsNull a           => IsNull (Operand.set_alias n a)
+  | IsDistinctFrom a b => IsDistinctFrom (Operand.set_alias n a) (Operand.set_alias n b)
+  | And q r            => And (set_alias n q) (set_alias n r)
+  | Or q r             => Or (set_alias n q) (set_alias n r)
+  | Not q              => Not (set_alias n q)
+  end.
 
 (* The conjuncts of a predicate: the predicates that its [And]s join, left to
  * right, each of them no [And] itself; a predicate that is no [And] is its
