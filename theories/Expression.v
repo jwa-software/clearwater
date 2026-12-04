@@ -40,21 +40,26 @@ Module Expression. (* Expression *)
  * true; [Join a b e1 e2] pairs a tuple of [e1] with a tuple of [e2] where
  * the attribute [a] of the first equals the attribute [b] of the second;
  * [Aggregate ks gs e] groups the tuples of [e] by the attributes [ks] and
- * computes the aggregators [gs] over each group. A query is an [Aggregate].
- * What the operators compute is given by [evaluate].
+ * computes the aggregators [gs] over each group; [Project b e] keeps the
+ * attributes [b] of each tuple of [e]; [Distinct e] keeps each tuple of [e]
+ * once. A query is an [Aggregate]. What the operators compute is given by
+ * [evaluate].
  *)
 (* Expression.T *)
 Inductive T : Type :=
   | Scan      : Ascii.String -> Ascii.String -> T
   | Filter    : Predicate -> T -> T
   | Join      : Attribute -> Attribute -> T -> T -> T
-  | Aggregate : List Attribute -> List Aggregator -> T -> T.
+  | Aggregate : List Attribute -> List Aggregator -> T -> T
+  | Project   : List Attribute -> T -> T
+  | Distinct  : T -> T.
 
 Abbreviation Expression := T.
 
-(* The eliminator that [match ... per] takes, written out. [Filter] and
- * [Aggregate] have one expression and [Join] two, so their steps take a
- * hypothesis for each, stated right after the expression it is about.
+(* The eliminator that [match ... per] takes, written out. [Filter],
+ * [Aggregate], [Project] and [Distinct] have one expression and [Join] two,
+ * so their steps take a hypothesis for each, stated right after the
+ * expression it is about.
  *)
 (* Expression.induction *)
 Definition induction
@@ -65,6 +70,8 @@ Definition induction
         forall (e2 : Expression), P e2 -> P (Join a b e1 e2)) ->
       (forall (ks : List Attribute) (gs : List Aggregator) (e : Expression), P e ->
         P (Aggregate ks gs e)) ->
+      (forall (b : List Attribute) (e : Expression), P e -> P (Project b e)) ->
+      (forall (e : Expression), P e -> P (Distinct e)) ->
       (forall (e : Expression), P e)
   := fun (P : Expression -> Prop)
       (scan : forall (r : Ascii.String) (a : Ascii.String), P (Scan r a))
@@ -72,38 +79,45 @@ Definition induction
       (join : forall (a : Attribute) (b : Attribute) (e1 : Expression), P e1 ->
                 forall (e2 : Expression), P e2 -> P (Join a b e1 e2))
       (aggregate : forall (ks : List Attribute) (gs : List Aggregator) (e : Expression),
-                     P e -> P (Aggregate ks gs e)) .
+                     P e -> P (Aggregate ks gs e))
+      (project : forall (b : List Attribute) (e : Expression), P e -> P (Project b e))
+      (distinct : forall (e : Expression), P e -> P (Distinct e)) .
       fix go (e : Expression) : P e :=
         match e with
         | Scan r a            => scan r a
         | Filter p e'         => filter p e' (go e')
         | Join a b e1 e2      => join a b e1 (go e1) e2 (go e2)
         | Aggregate ks gs e'  => aggregate ks gs e' (go e')
+        | Project b e'        => project b e' (go e')
+        | Distinct e'         => distinct e' (go e')
         end.
 
 (* What an expression computes on a database: a relation annotated in the
  * semiring of the database, in the natural numbers how often each tuple of
  * the result occurs. A scan reads the relation and sets the alias of the
  * query on every tuple; a filter multiplies each annotation by the
- * indicator of its predicate; a join
- * multiplies the annotations of every two tuples, at the two tuples put
- * together, and keeps the pairs that agree on the two attributes. That
- * condition is the comparison [a = b] of SQL, which is false or unknown
- * where either side is [Null], so its indicator is used. An aggregate is
- * not an operation of a semiring and needs the counts of the natural
- * numbers, so its meaning is a parameter here, supplied where the
- * annotations are counts.
+ * indicator of its predicate; a join multiplies the annotations of every
+ * two tuples, at the two tuples put together, and keeps the pairs that
+ * agree on the two attributes. That condition is the comparison [a = b] of
+ * SQL, which is false or unknown where either side is [Null], so its
+ * indicator is used. A projection adds up the annotations of the tuples
+ * that agree on the attributes kept; [Distinct] sends every annotation
+ * that is not [zero] to [one], which needs [zero] to be recognised, hence
+ * [Comparable K]. An aggregate is not an operation of a semiring and needs
+ * the counts of the natural numbers, so its meaning is a parameter here,
+ * supplied where the annotations are counts.
  * [plus], [zero], [times] and [one] are those of the semiring, [aggregate]
  * gives the result of grouping by attributes and computing aggregators
  * over a relation, [d] is the database and [e] the expression. Returns the
  * relation that [e] computes on [d].
  *)
 (* Expression.evaluate *)
-(* [forall {K : Type}, (K -> K -> K) -> K -> (K -> K -> K) -> K ->
+(* [forall {K : Type}, Comparable K -> (K -> K -> K) -> K -> (K -> K -> K) -> K ->
  *   (List Attribute -> List Aggregator -> Database.Relation.T K -> Database.Relation.T K) ->
  *   Database K -> Expression -> Database.Relation.T K]
  *)
-Fixpoint evaluate {K : Type} (plus : K -> K -> K) (zero : K) (times : K -> K -> K) (one : K)
+Fixpoint evaluate {K : Type} {C : Comparable K}
+  (plus : K -> K -> K) (zero : K) (times : K -> K -> K) (one : K)
   (aggregate : List Attribute -> List Aggregator -> Database.Relation.T K -> Database.Relation.T K)
   (d : Database K) (e : Expression) {struct e} : Database.Relation.T K :=
   match e with
@@ -121,6 +135,12 @@ Fixpoint evaluate {K : Type} (plus : K -> K -> K) (zero : K) (times : K -> K -> 
           (evaluate plus zero times one aggregate d e1)
           (evaluate plus zero times one aggregate d e2))
   | Aggregate ks gs e' => aggregate ks gs (evaluate plus zero times one aggregate d e')
+  | Project b e'       =>
+      Map.Sorted.Annotated.pushforward plus zero Tuple.compare (Tuple.project b)
+        (evaluate plus zero times one aggregate d e')
+  | Distinct e'        =>
+      Map.Sorted.Annotated.map (Support.indicator zero one)
+        (evaluate plus zero times one aggregate d e')
   end.
 
 Module evaluation. (* Expression.evaluation *)
@@ -131,7 +151,8 @@ Module evaluation. (* Expression.evaluation *)
  *)
 (* Expression.evaluation.congruence *)
 Theorem congruence
-  : forall {K : Type} {plus : K -> K -> K} {zero : K} {times : K -> K -> K} {one : K}
+  : forall {K : Type} {C : Comparable K}
+      {plus : K -> K -> K} {zero : K} {times : K -> K -> K} {one : K}
       {S : Semi.Ring plus zero times one}
       (aggregate
         : List Attribute -> List Aggregator -> Database.Relation.T K -> Database.Relation.T K)
@@ -145,12 +166,14 @@ Theorem congruence
         (evaluate plus zero times one aggregate d1 e)
         (evaluate plus zero times one aggregate d2 e).
 Proof.
-  intros K plus zero times one S aggregate d1 d2 e hagg hd.
+  intros K C plus zero times one S aggregate d1 d2 e hagg hd.
   match &e with
   | Scan r a
   | Filter p (e' by IH)
   | Join a b (e1 by IH1) (e2 by IH2)
   | Aggregate ks gs (e' by IH)
+  | Project b (e' by IH)
+  | Distinct (e' by IH)
   end per Expression.induction.
   - ipso (Map.Sorted.Annotated.pushforward.congruence _ _ _ (&hd &r)).
   - ipso (Map.Sorted.Annotated.scaling.congruence _ _ _ &IH).
@@ -158,6 +181,14 @@ Proof.
       (Map.Sorted.Annotated.scaling.congruence _ _ _
         (Map.Sorted.Annotated.convolution.congruence _ _ _ _ _ &IH1 &IH2)).
   - ipso (&hagg &ks &gs _ _ &IH).
+  - ipso (Map.Sorted.Annotated.pushforward.congruence _ _ _ &IH).
+  - (* [Distinct] keeps an annotation of [zero] as [zero], which is what a
+     * map of annotations needs to respect coincidence. *)
+    let proof z
+      := (modus aequans
+           (@Support.indicator.specification _ &plus &zero &times &one &S &C &zero),
+           (Identity.reflexivity &zero)).
+    ipso (Map.Sorted.Annotated.mapping.congruence _ _ _ _ _ &z &IH).
 Qed.
 
 End evaluation. (* Expression.evaluation *)
