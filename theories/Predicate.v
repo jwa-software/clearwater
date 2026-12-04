@@ -4,7 +4,7 @@
 
 From JW Require Import Core.All.
 From JW Require Import Types.All.
-From JW Require Import Coding.All.
+From JW Require Import Coding.Text.All.
 From Clearwater Require Import Value.
 
 Local Unset Elimination Schemes.
@@ -80,6 +80,23 @@ Definition set_alias := fun (n : Ascii.String) (o : Operand) .
   match o with
   | Attribute a => Attribute (Attribute.set_alias n a)
   | Constant v  => Constant v
+  end.
+
+(* The value of an operand in a tuple: for an attribute, the value that the
+ * tuple gives it, and [Null] when the tuple gives it none; for a constant,
+ * the constant.
+ * [o] is the operand and [t] the tuple. Returns the value.
+ *)
+(* Operand.evaluate *)
+(* [Operand -> Tuple -> Value] *)
+Definition evaluate := fun (o : Operand) (t : Tuple) .
+  match o with
+  | Attribute a =>
+      match Tuple.find a t with
+      | Some v => v
+      | None   => Value.Null
+      end
+  | Constant v  => v
   end.
 
 (* Operands can be told apart, by [equal_to]. *)
@@ -187,6 +204,45 @@ Qed.
 
 End equality. (* Comparator.equality *)
 
+(* Whether a comparison holds of two values that stand to each other as [r]
+ * says.
+ * [c] is the comparison and [r] how the first value stands to the second.
+ * Returns [true] exactly when [c] holds, as [LessThanOrEqualTo] holds of
+ * [Less] and of [Equal].
+ *)
+(* Comparator.holds *)
+(* [Comparator -> Comparison -> Bool] *)
+Definition holds := fun (c : Comparator) (r : Comparison) .
+  match c, r with
+  | EqualTo,              Comparison.Equal   => true
+  | NotEqualTo,           Comparison.Less    => true
+  | NotEqualTo,           Comparison.Greater => true
+  | LessThan,             Comparison.Less    => true
+  | LessThanOrEqualTo,    Comparison.Less    => true
+  | LessThanOrEqualTo,    Comparison.Equal   => true
+  | GreaterThan,          Comparison.Greater => true
+  | GreaterThanOrEqualTo, Comparison.Greater => true
+  | GreaterThanOrEqualTo, Comparison.Equal   => true
+  | _,                    _                  => false
+  end.
+
+(* The truth value of a comparison of two values, as SQL gives it: unknown
+ * when either value is [Null], and unknown for two values of different
+ * kinds, which the model does not compare. Two values of one kind stand as
+ * [Value.compare] says, which within a kind is the order of SQL.
+ * [c] is the comparison, [v] the value on its left and [w] the value on its
+ * right. Returns the truth value of [v] compared with [w] by [c].
+ *)
+(* Comparator.evaluate *)
+(* [Comparator -> Value -> Value -> Kleene3] *)
+Definition evaluate := fun (c : Comparator) (v : Value) (w : Value) .
+  match v, w with
+  | Value.Number _, Value.Number _
+  | Value.Text _,   Value.Text _
+  | Value.Truth _,  Value.Truth _  => Kleene3.convert.from.bool (holds c (Value.compare v w))
+  | _,              _              => Kleene3.unknown
+  end.
+
 (* Comparisons can be told apart, by [equal_to]. *)
 Instance Comparator_comparable
   : Comparable Comparator :=
@@ -206,7 +262,7 @@ Module Predicate. (* Predicate *)
  * [a IS NULL]; [IsDistinctFrom a b] is [a IS DISTINCT FROM b]; [And], [Or]
  * and [Not] are the connectives of SQL. An [IN] over a list of constants is
  * written as an [Or] of [EqualTo] comparisons. The truth value of a predicate
- * is not given here.
+ * in a tuple is given by [evaluate].
  *)
 (* Predicate.T *)
 Inductive T : Type :=
@@ -519,6 +575,38 @@ Fixpoint conjuncts (p : Predicate) : List Predicate :=
   | And q r => (conjuncts q ++ conjuncts r)%list
   | _       => (p :: [])%list
   end.
+
+(* The truth value of a predicate in a tuple, in the three-valued logic of
+ * SQL. [IS NULL] and [IS DISTINCT FROM] are never unknown, and two values
+ * are distinct exactly when they are not the same value, so that two [Null]s
+ * are not distinct.
+ * [p] is the predicate and [t] the tuple. Returns the truth value.
+ *)
+(* Predicate.evaluate *)
+(* [Predicate -> Tuple -> Kleene3] *)
+Fixpoint evaluate (p : Predicate) (t : Tuple) {struct p} : Kleene3 :=
+  match p with
+  | Comparison c a b   => Comparator.evaluate c (Operand.evaluate a t) (Operand.evaluate b t)
+  | IsNull a           =>
+      Kleene3.convert.from.bool (Value.equal_to (Operand.evaluate a t) Value.Null)
+  | IsDistinctFrom a b =>
+      Kleene3.convert.from.bool
+        (Bool.negate (Value.equal_to (Operand.evaluate a t) (Operand.evaluate b t)))
+  | And q r            => Kleene3.and (evaluate q t) (evaluate r t)
+  | Or q r             => Kleene3.or (evaluate q t) (evaluate r t)
+  | Not q              => Kleene3.negate (evaluate q t)
+  end.
+
+(* The indicator of a predicate: [one] at a tuple in which the predicate is
+ * true, and [zero] where it is false or unknown, so that a filter keeps a
+ * tuple by multiplying its annotation by the indicator.
+ * [zero] and [one] are those of a semiring, [p] is the predicate and [t] the
+ * tuple. Returns [one] or [zero].
+ *)
+(* Predicate.indicator *)
+(* [forall {K : Type}, K -> K -> Predicate -> Tuple -> K] *)
+Definition indicator := fun {K : Type} (zero : K) (one : K) (p : Predicate) (t : Tuple) .
+  Support.iverson zero one (Kleene3.test.true (evaluate p t)).
 
 End Predicate. (* Predicate *)
 
