@@ -94,6 +94,10 @@ Fixpoint obstructions (s : Signature) (e : Expression) {struct e} : List Obstruc
       (obstructions s e1 ++ obstructions s e2)%list
   | Expression.Aggregate _ _ e' =>
       obstructions s e'
+  | Expression.Project _ e' =>
+      obstructions s e'
+  | Expression.Distinct e' =>
+      obstructions s e'
   end.
 
 (* Factorization through the valid part: an expression in which the check
@@ -111,7 +115,8 @@ Fixpoint obstructions (s : Signature) (e : Expression) {struct e} : List Obstruc
  *)
 (* Noninterference.factorization *)
 Theorem factorization
-  : forall {K : Type} {plus : K -> K -> K} {zero : K} {times : K -> K -> K} {one : K}
+  : forall {K : Type} {C : Comparable K}
+      {plus : K -> K -> K} {zero : K} {times : K -> K -> K} {one : K}
       {S : Semi.Ring plus zero times one}
       (aggregate
         : List Attribute -> List Aggregator -> Database.Relation.T K -> Database.Relation.T K)
@@ -127,12 +132,14 @@ Theorem factorization
         (Expression.evaluate plus zero times one aggregate
           (Database.valid_part zero times one s d) e).
 Proof.
-  intros K plus zero times one S aggregate s d e hagg hsig hdb.
+  intros K C plus zero times one S aggregate s d e hagg hsig hdb.
   match &e with
   | Scan r a
   | Filter p (e' by IH)
   | Join a b (e1 by IH1) (e2 by IH2)
   | Aggregate ks gs (e' by IH)
+  | Project b (e' by IH)
+  | Distinct (e' by IH)
   end per Expression.induction.
   - (* A bare scan: its relation has no validity, so the valid part keeps it
      * whole. *)
@@ -152,7 +159,7 @@ Proof.
         ipso (Map.Sorted.Annotated.pushforward.congruence _ _ _ &c).
       * ex &h quodlibet.
   - intro h.
-    match &e' with | r a | p' e'' | a b e1 e2 | ks gs e'' end.
+    match &e' with | r a | p' e'' | a b e1 e2 | ks gs e'' | b e'' | e'' end.
     + simpl in &h.
       match (Signature.find &r &s) with | | rel end |- ef.
       * ex &h quodlibet.
@@ -345,6 +352,12 @@ Proof.
     + lemma h' : obstructions &s (Expression.Aggregate &ks &gs &e'') = []%list.
       { ipso &h. }
       ipso (Map.Sorted.Annotated.scaling.congruence _ _ _ (&IH &h')).
+    + lemma h' : obstructions &s (Expression.Project &b &e'') = []%list.
+      { ipso &h. }
+      ipso (Map.Sorted.Annotated.scaling.congruence _ _ _ (&IH &h')).
+    + lemma h' : obstructions &s (Expression.Distinct &e'') = []%list.
+      { ipso &h. }
+      ipso (Map.Sorted.Annotated.scaling.congruence _ _ _ (&IH &h')).
   - intro h.
     simpl in &h.
     match (obstructions &s &e1) with | | o l end |- h1.
@@ -358,6 +371,18 @@ Proof.
     lemma h' : obstructions &s &e' = []%list.
     { ipso &h. }
     ipso (&hagg &ks &gs _ _ (&IH &h')).
+  - intro h.
+    lemma h' : obstructions &s &e' = []%list.
+    { ipso &h. }
+    ipso (Map.Sorted.Annotated.pushforward.congruence _ _ _ (&IH &h')).
+  - intro h.
+    lemma h' : obstructions &s &e' = []%list.
+    { ipso &h. }
+    let proof z
+      := (modus aequans
+           (@Support.indicator.specification _ &plus &zero &times &one &S &C &zero),
+           (Identity.reflexivity &zero)).
+    ipso (Map.Sorted.Annotated.mapping.congruence _ _ _ _ _ &z (&IH &h')).
 Qed.
 
 (* Noninterference: two databases whose valid parts coincide give coinciding
@@ -370,7 +395,8 @@ Qed.
  *)
 (* Noninterference.invariance *)
 Theorem invariance
-  : forall {K : Type} {plus : K -> K -> K} {zero : K} {times : K -> K -> K} {one : K}
+  : forall {K : Type} {C : Comparable K}
+      {plus : K -> K -> K} {zero : K} {times : K -> K -> K} {one : K}
       {S : Semi.Ring plus zero times one}
       (aggregate
         : List Attribute -> List Aggregator -> Database.Relation.T K -> Database.Relation.T K)
@@ -387,7 +413,7 @@ Theorem invariance
         (Expression.evaluate plus zero times one aggregate d1 e)
         (Expression.evaluate plus zero times one aggregate d2 e).
 Proof.
-  intros K plus zero times one S aggregate s d1 d2 e hagg hsig hd1 hd2 h hv.
+  intros K C plus zero times one S aggregate s d1 d2 e hagg hsig hd1 hd2 h hv.
   ipso
     (Map.Sorted.Annotated.coincidence.transitivity _ _ _ _
       (factorization &aggregate &s &d1 &e &hagg &hsig &hd1 &h)
