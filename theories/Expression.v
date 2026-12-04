@@ -36,9 +36,10 @@ Module Expression. (* Expression *)
 
 (* The core language that a query of SQL is elaborated into: an expression
  * of the algebra of relations. [Scan r a] reads the relation named [r] under
- * the alias [a]; [Filter p e] keeps the tuples of [e] for which [p] is
- * true; [Join a b e1 e2] pairs a tuple of [e1] with a tuple of [e2] where
- * the attribute [a] of the first equals the attribute [b] of the second;
+ * the table alias [a], as [FROM r a] does; [Filter p e] keeps the tuples of
+ * [e] for which [p] is true; [Join a b e1 e2] pairs a tuple of [e1] with a
+ * tuple of [e2] where the attribute [a] of the first equals the attribute
+ * [b] of the second;
  * [Aggregate ks gs e] groups the tuples of [e] by the attributes [ks] and
  * computes the aggregators [gs] over each group; [Project b e] keeps the
  * attributes [b] of each tuple of [e]; [Distinct e] keeps each tuple of [e]
