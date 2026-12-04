@@ -7,7 +7,17 @@
  (names elaboration_test declaration_test)
  (libraries clearwater_trusted clearwater_extraction))
 
-; The cram tests run the installed executable, as a user would.
+; The test of the command line runs the installed executable, as a user
+; would.
 
 (cram
+ (applies_to cli)
  (deps %{bin:clearwater}))
+
+; The test of the proofs compiles a file against the checked theories, so
+; their compiled files are built before it runs.
+
+(cram
+ (applies_to assumptions)
+ (deps
+  (glob_files ../theories/*.vo)))
