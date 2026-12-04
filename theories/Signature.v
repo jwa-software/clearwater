@@ -81,6 +81,18 @@ Abbreviation Signature := T.
 Definition find := fun (n : Ascii.String) (s : Signature) .
   Map.Sorted.find n s.
 
+(* Every predicate of validity in a signature is written over the name of
+ * its own relation, which is what reading it at the alias of a scan
+ * assumes. Reading a signature from a file checks it.
+ * [s] is the signature. Holds when the validity of each relation of [s],
+ * if it has one, is under the name of that relation.
+ *)
+(* Signature.Aliased *)
+(* [Signature -> Prop] *)
+Definition Aliased := fun (s : Signature) .
+  forall (r : Ascii.String) (rel : Relation.T) (v : Predicate),
+    find r s = Some rel -> Relation.validity rel = Some v -> Predicate.Aliased r v.
+
 End Signature. (* Signature *)
 
 Abbreviation Signature := Signature.T.

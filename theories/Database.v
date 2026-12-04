@@ -77,6 +77,21 @@ Definition valid_part
 Definition Coincident := fun {K : Type} (zero : K) (d1 : Database K) (d2 : Database K) .
   forall (r : Ascii.String), Map.Sorted.Annotated.Coincident zero (d1 r) (d2 r).
 
+(* Every tuple that a database holds under the name [r] names its
+ * attributes with the alias [r], as a record of a table does with the name
+ * of its table. A tuple that is not there, annotated with [zero], may be
+ * anything. Said as a disjunction, so that a proof can take the two cases
+ * without deciding whether an annotation is [zero].
+ * [zero] is that of the semiring and [d] the database. Holds when each
+ * tuple of each relation of [d] is under the name of the relation or is
+ * annotated with [zero].
+ *)
+(* Database.Aliased *)
+(* [forall {K : Type}, K -> Database K -> Prop] *)
+Definition Aliased := fun {K : Type} (zero : K) (d : Database K) .
+  forall (r : Ascii.String) (t : Tuple),
+    Tuple.Aliased r t \/ Map.Sorted.Annotated.annotation zero t (d r) = zero.
+
 End Database. (* Database *)
 
 Abbreviation Database := Database.T.

@@ -437,6 +437,89 @@ Definition set_alias := fun (n : Ascii.String) (t : Tuple) .
       Product.introduction (Attribute.set_alias n (Product.first q)) (Product.second q))
     t.
 
+(* Every attribute of a tuple is under one alias, as every attribute of a
+ * record stored under the name of its relation is under that name.
+ * [r] is the alias and [t] the tuple. Holds when each pair of [t] has an
+ * attribute whose alias is [r].
+ *)
+(* Tuple.Aliased *)
+(* [Ascii.String -> Tuple -> Prop] *)
+Fixpoint Aliased (r : Ascii.String) (t : Tuple) : Prop :=
+  match t with
+  | List.Nil       => Verum
+  | List.Cons q t' => Attribute.alias (Product.first q) = r /\ Aliased r t'
+  end.
+
+Module finding. (* Tuple.finding *)
+
+(* Setting one alias on a tuple and on an attribute does not change the
+ * value found, as long as the tuple and the attribute were under one alias
+ * before. Without that, two attributes of different aliases and the same
+ * column would become one, and the first of them would be found.
+ *)
+(* Tuple.finding.renaming *)
+Theorem renaming
+  : forall (r : Ascii.String) (n : Ascii.String) (x : Attribute) (t : Tuple),
+      Attribute.alias x = r -> Aliased r t ->
+      find (Attribute.set_alias n x) (set_alias n t) = find x t.
+Proof.
+  intros r n x t hx.
+  match &x with | xa xc end.
+  simpl Attribute.alias in &hx.
+  simpl in &hx.
+  match &t with | | q (t' by IH) end per List.induction.
+  - intro h.
+    simpl find, set_alias in |- *.
+    simpl in |- *.
+    quod idem est.
+  - intro h.
+    simpl in &h.
+    match &h with | hq ht end.
+    match &q with | y w end.
+    match &y with | ya yc end.
+    simpl in &hq.
+    simpl find, set_alias in |- *.
+    simpl in |- *.
+    (* The test of equality as [simpl] leaves it in the goal, so that its
+     * reflection can rewrite the goal as written. *)
+    let proof reflection
+      := (fun (p : Attribute) (q : Attribute) . Comparable.reflection p q).
+    simpl in &reflection.
+    match
+      (Product.equal_to
+        (Ordered.equal_to Ascii.String.compare, Ordered.equal_to Ascii.String.compare)%prod
+        (ya, yc)%prod (xa, xc)%prod)
+    with | | end |- e1.
+    + let proof eq := (modus aequans (&reflection (ya, yc)%prod (xa, xc)%prod), &e1).
+      leibniz
+        (modus aequans
+          (&reflection (Attribute.set_alias n (ya, yc)%prod) (Attribute.set_alias n (xa, xc)%prod)),
+          (congru (Attribute.set_alias n), &eq))
+        in |- *.
+      simpl in |- *.
+      quod idem est.
+    + match
+        (Product.equal_to
+          (Ordered.equal_to Ascii.String.compare, Ordered.equal_to Ascii.String.compare)%prod
+          (Attribute.set_alias n (ya, yc)%prod) (Attribute.set_alias n (xa, xc)%prod))
+      with | | end |- e2.
+      * let proof eq
+          := (modus aequans
+               (&reflection
+                 (Attribute.set_alias n (ya, yc)%prod) (Attribute.set_alias n (xa, xc)%prod)),
+               &e2).
+        simpl Attribute.set_alias, Attribute.column in &eq.
+        simpl in &eq.
+        match (Product.introduction.injectivity &eq) with | _ ec end.
+        lemma same : (ya, yc)%prod = (xa, xc)%prod.
+        { leibniz &hq, &hx, &ec in |- *. quod idem est. }
+        leibniz (modus aequans (&reflection (ya, yc)%prod (xa, xc)%prod), &same) in &e1.
+        ex &e1 quodlibet.
+      * ipso (modus ponens &IH, &ht).
+Qed.
+
+End finding. (* Tuple.finding *)
+
 End Tuple. (* Tuple *)
 
 Abbreviation Tuple := Tuple.T.

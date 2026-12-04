@@ -9,6 +9,8 @@ From Clearwater Require Import Value.
 
 Local Unset Elimination Schemes.
 
+Local Open Scope jw_container_scope.
+
 Module Operand. (* Operand *)
 
 (* What stands on either side of a comparison in a predicate: an attribute
@@ -97,6 +99,19 @@ Definition evaluate := fun (o : Operand) (t : Tuple) .
       | None   => Value.Null
       end
   | Constant v  => v
+  end.
+
+(* An operand that names an attribute names one under the alias [r]; a
+ * constant names none.
+ * [r] is the alias and [o] the operand. Holds when the attribute of [o], if
+ * any, is under [r].
+ *)
+(* Operand.Aliased *)
+(* [Ascii.String -> Operand -> Prop] *)
+Definition Aliased := fun (r : Ascii.String) (o : Operand) .
+  match o with
+  | Attribute x => Attribute.alias x = r
+  | Constant _  => Verum
   end.
 
 (* Operands can be told apart, by [equal_to]. *)
@@ -607,6 +622,196 @@ Fixpoint evaluate (p : Predicate) (t : Tuple) {struct p} : Kleene3 :=
 (* [forall {K : Type}, K -> K -> Predicate -> Tuple -> K] *)
 Definition indicator := fun {K : Type} (zero : K) (one : K) (p : Predicate) (t : Tuple) .
   Support.iverson zero one (Kleene3.test.true (evaluate p t)).
+
+(* Every attribute of a predicate is under one alias, as a predicate of
+ * validity is written over the name of its relation.
+ * [r] is the alias and [p] the predicate. Holds when each operand of [p]
+ * that names an attribute names one under [r].
+ *)
+(* Predicate.Aliased *)
+(* [Ascii.String -> Predicate -> Prop] *)
+Fixpoint Aliased (r : Ascii.String) (p : Predicate) : Prop :=
+  match p with
+  | Comparison _ a b   => Operand.Aliased r a /\ Operand.Aliased r b
+  | IsNull a           => Operand.Aliased r a
+  | IsDistinctFrom a b => Operand.Aliased r a /\ Operand.Aliased r b
+  | And q s            => Aliased r q /\ Aliased r s
+  | Or q s             => Aliased r q /\ Aliased r s
+  | Not q              => Aliased r q
+  end.
+
+Module evaluation. (* Predicate.evaluation *)
+
+(* A predicate and a tuple under one alias keep their truth value when both
+ * are set under another: a predicate of validity, read at the alias of a
+ * scan, is true of a record as the scan gives it exactly when it is true
+ * of the record as stored.
+ *)
+(* Predicate.evaluation.renaming *)
+Theorem renaming
+  : forall (r : Ascii.String) (n : Ascii.String) (p : Predicate) (t : Tuple),
+      Aliased r p -> Tuple.Aliased r t ->
+      evaluate (set_alias n p) (Tuple.set_alias n t) = evaluate p t.
+Proof.
+  intros r n p t.
+  lemma operand
+    : forall (o : Operand), Operand.Aliased &r o -> Tuple.Aliased &r &t ->
+        Operand.evaluate (Operand.set_alias &n o) (Tuple.set_alias &n &t) = Operand.evaluate o &t.
+  { intros o ho ht.
+    match &o with | x | v end.
+    - simpl Operand.set_alias, Operand.evaluate in |- *.
+      simpl Operand.Aliased in &ho.
+      leibniz (Tuple.finding.renaming &r &n &x &t &ho &ht) in |- *.
+      quod idem est.
+    - simpl Operand.set_alias, Operand.evaluate in |- *.
+      quod idem est. }
+  match &p with
+  | Comparison c a b
+  | IsNull a
+  | IsDistinctFrom a b
+  | And (q by IHq) (s by IHs)
+  | Or (q by IHq) (s by IHs)
+  | Not (q by IHq)
+  end per Predicate.induction.
+  - intros hp ht.
+    simpl in &hp.
+    match &hp with | ha hb end.
+    simpl in |- *.
+    leibniz (&operand &a &ha &ht), (&operand &b &hb &ht) in |- *.
+    quod idem est.
+  - intros hp ht.
+    simpl in &hp.
+    simpl in |- *.
+    leibniz (&operand &a &hp &ht) in |- *.
+    quod idem est.
+  - intros hp ht.
+    simpl in &hp.
+    match &hp with | ha hb end.
+    simpl in |- *.
+    leibniz (&operand &a &ha &ht), (&operand &b &hb &ht) in |- *.
+    quod idem est.
+  - intros hp ht.
+    simpl in &hp.
+    match &hp with | h1 h2 end.
+    simpl in |- *.
+    leibniz (&IHq &h1 &ht), (&IHs &h2 &ht) in |- *.
+    quod idem est.
+  - intros hp ht.
+    simpl in &hp.
+    match &hp with | h1 h2 end.
+    simpl in |- *.
+    leibniz (&IHq &h1 &ht), (&IHs &h2 &ht) in |- *.
+    quod idem est.
+  - intros hp ht.
+    simpl in &hp.
+    simpl in |- *.
+    leibniz (&IHq &hp &ht) in |- *.
+    quod idem est.
+Qed.
+
+(* A predicate is true exactly when each of its conjuncts is: [AND] is
+ * true only when both sides are, in three-valued logic as in two.
+ *)
+(* Predicate.evaluation.conjuncts *)
+Theorem conjuncts
+  : forall (p : Predicate) (t : Tuple),
+      Kleene3.test.true (evaluate p t) = true <->
+      (forall (w : Predicate), conjuncts p contains_member w ->
+         Kleene3.test.true (evaluate w t) = true).
+Proof.
+  intros p t.
+  match &p with
+  | Comparison c a b
+  | IsNull a
+  | IsDistinctFrom a b
+  | And (q by IHq) (s by IHs)
+  | Or (q by IHq) (s by IHs)
+  | Not (q by IHq)
+  end per Predicate.induction.
+  - simpl conjuncts in |- *.
+    divide et impera.
+    + intros h w m.
+      simpl in &m.
+      match &m with | e | f end.
+      * leibniz &e in |- *. ipso &h.
+      * ex &f quodlibet.
+    + intro h.
+      ipso (&h _ (disjoin (refl _), _)).
+  - simpl conjuncts in |- *.
+    divide et impera.
+    + intros h w m.
+      simpl in &m.
+      match &m with | e | f end.
+      * leibniz &e in |- *. ipso &h.
+      * ex &f quodlibet.
+    + intro h.
+      ipso (&h _ (disjoin (refl _), _)).
+  - simpl conjuncts in |- *.
+    divide et impera.
+    + intros h w m.
+      simpl in &m.
+      match &m with | e | f end.
+      * leibniz &e in |- *. ipso &h.
+      * ex &f quodlibet.
+    + intro h.
+      ipso (&h _ (disjoin (refl _), _)).
+  - lemma ec : conjuncts (And &q &s) = (conjuncts &q ++ conjuncts &s)%list.
+    { simpl in |- *. quod idem est. }
+    lemma ev : evaluate (And &q &s) &t = Kleene3.and (evaluate &q &t) (evaluate &s &t).
+    { simpl in |- *. quod idem est. }
+    leibniz &ec, &ev in |- *.
+    leibniz (Kleene3.testing.truth.conjunction (evaluate &q &t) (evaluate &s &t)) in |- *.
+    divide et impera.
+    + intros h w m.
+      modus aequans (Bool.conjunction.truth.specification _ _), &h |- h12.
+      match &h12 with | h1 h2 end.
+      modus aequans
+        (List.membership.distributivity.over.concatenation &w (conjuncts &q) (conjuncts &s)),
+        &m |- m12.
+      match &m12 with | m1 | m2 end.
+      * ipso ((modus aequans &IHq, &h1) &w &m1).
+      * ipso ((modus aequans &IHs, &h2) &w &m2).
+    + intro h.
+      lemma h1 : Kleene3.test.true (evaluate &q &t) = true.
+      { ipso
+          (modus aequans &IHq,
+            (fun (w : Predicate) (m : conjuncts &q contains_member w) .
+              &h w
+                (modus aequans
+                  (List.membership.distributivity.over.concatenation
+                    w (conjuncts &q) (conjuncts &s)),
+                  (disjoin m, _)))). }
+      lemma h2 : Kleene3.test.true (evaluate &s &t) = true.
+      { ipso
+          (modus aequans &IHs,
+            (fun (w : Predicate) (m : conjuncts &s contains_member w) .
+              &h w
+                (modus aequans
+                  (List.membership.distributivity.over.concatenation
+                    w (conjuncts &q) (conjuncts &s)),
+                  (disjoin _, m)))). }
+      ipso (modus aequans (Bool.conjunction.truth.specification _ _), (conjoin &h1, &h2)).
+  - simpl conjuncts in |- *.
+    divide et impera.
+    + intros h w m.
+      simpl in &m.
+      match &m with | e | f end.
+      * leibniz &e in |- *. ipso &h.
+      * ex &f quodlibet.
+    + intro h.
+      ipso (&h _ (disjoin (refl _), _)).
+  - simpl conjuncts in |- *.
+    divide et impera.
+    + intros h w m.
+      simpl in &m.
+      match &m with | e | f end.
+      * leibniz &e in |- *. ipso &h.
+      * ex &f quodlibet.
+    + intro h.
+      ipso (&h _ (disjoin (refl _), _)).
+Qed.
+
+End evaluation. (* Predicate.evaluation *)
 
 End Predicate. (* Predicate *)
 
