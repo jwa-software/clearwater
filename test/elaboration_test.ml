@@ -1,0 +1,181 @@
+(* SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ *)
+
+(* Elaboration on queries inside the fragment, each of which must give
+   exactly the expression written here, and on forms outside it, each of
+   which must be rejected with a message that says why. The first accepted
+   query is the counting query of section 1.2 of the specification, whose
+   expression the test of the extraction builds by hand too. The test
+   reports every case that fails and names it. *)
+
+open Clearwater
+open Clearwater_trusted
+
+(* An attribute of a query. [alias] is the alias of its relation and
+   [column] its column. Returns the attribute, a pair of the two. *)
+let attribute alias column =
+  Elaboration.ascii_string alias, Elaboration.ascii_string column
+;;
+
+let () =
+  let name = Elaboration.ascii_string in
+  let column a c = Operand.Attribute (attribute a c) in
+  let text s = Operand.Constant (Value.Text (Elaboration.ascii_string s)) in
+  let number n = Operand.Constant (Value.Number (Elaboration.integer n)) in
+  let compare c a b = Predicate.Comparison (c, a, b) in
+  let scan r a = Expression.Scan (name r, name a) in
+  let accepted =
+    [ ( "the query of 1.2"
+      , "SELECT COUNT(*) FROM patient p JOIN condition c ON c.patient_id = p.id JOIN \
+         condition_coding cc ON cc.condition_id = c.id WHERE cc.code IN ('E11', \
+         '44054006')"
+      , Expression.Aggregate
+          ( []
+          , [ Aggregator.Count ]
+          , Expression.Join
+              ( attribute "c" "id"
+              , attribute "cc" "condition_id"
+              , Expression.Join
+                  ( attribute "p" "id"
+                  , attribute "c" "patient_id"
+                  , scan "patient" "p"
+                  , scan "condition" "c" )
+              , Expression.Filter
+                  ( Predicate.Or
+                      ( compare Comparator.EqualTo (column "cc" "code") (text "E11")
+                      , compare Comparator.EqualTo (column "cc" "code") (text "44054006")
+                      )
+                  , scan "condition_coding" "cc" ) ) ) )
+    ; ( "a grouped sum and average, with conditions of ON and of WHERE on both sides"
+      , "SELECT c.code, SUM(o.value), AVG(o.value) FROM condition c JOIN observation o \
+         ON o.patient_id = c.patient_id AND o.status IS DISTINCT FROM 'entered-in-error' \
+         AND c.code = 'E11' WHERE c.onset IS NULL AND NOT (c.severity = -3) GROUP BY \
+         c.code"
+      , Expression.Aggregate
+          ( [ attribute "c" "code" ]
+          , [ Aggregator.Sum (attribute "o" "value")
+            ; Aggregator.Average (attribute "o" "value")
+            ]
+          , Expression.Join
+              ( attribute "c" "patient_id"
+              , attribute "o" "patient_id"
+              , Expression.Filter
+                  ( Predicate.And
+                      ( compare Comparator.EqualTo (column "c" "code") (text "E11")
+                      , Predicate.And
+                          ( Predicate.IsNull (column "c" "onset")
+                          , Predicate.Not
+                              (compare
+                                 Comparator.EqualTo
+                                 (column "c" "severity")
+                                 (number (-3))) ) )
+                  , scan "condition" "c" )
+              , Expression.Filter
+                  ( Predicate.IsDistinctFrom (column "o" "status", text "entered-in-error")
+                  , scan "observation" "o" ) ) ) )
+    ; ( "a minimum and a maximum over a relation with no alias, under four conditions"
+      , "SELECT MIN(patient.birth_year), MAX(patient.birth_year) FROM patient WHERE \
+         patient.gender <> 'unknown' AND patient.birth_year >= 1950 AND patient.deceased \
+         IS NOT NULL AND patient.status IS NOT DISTINCT FROM 'active'"
+      , Expression.Aggregate
+          ( []
+          , [ Aggregator.Minimum (attribute "patient" "birth_year")
+            ; Aggregator.Maximum (attribute "patient" "birth_year")
+            ]
+          , Expression.Filter
+              ( Predicate.And
+                  ( compare
+                      Comparator.NotEqualTo
+                      (column "patient" "gender")
+                      (text "unknown")
+                  , Predicate.And
+                      ( compare
+                          Comparator.GreaterThanOrEqualTo
+                          (column "patient" "birth_year")
+                          (number 1950)
+                      , Predicate.And
+                          ( Predicate.Not (Predicate.IsNull (column "patient" "deceased"))
+                          , Predicate.Not
+                              (Predicate.IsDistinctFrom
+                                 (column "patient" "status", text "active")) ) ) )
+              , scan "patient" "patient" ) ) )
+    ]
+  in
+  let rejected =
+    [ ( "a LEFT JOIN"
+      , "SELECT COUNT(*) FROM patient p LEFT JOIN condition c ON c.patient_id = p.id"
+      , "inner JOIN" )
+    ; ( "a UNION"
+      , "SELECT COUNT(*) FROM patient p UNION SELECT COUNT(*) FROM condition c"
+      , "UNION" )
+    ; ( "an ORDER BY with a LIMIT"
+      , "SELECT COUNT(*) FROM patient p ORDER BY 1 LIMIT 3"
+      , "is not taken" )
+    ; ( "a column with no alias"
+      , "SELECT COUNT(*) FROM patient p WHERE id = 1"
+      , "alias of its relation" )
+    ; ( "two relations in FROM"
+      , "SELECT COUNT(*) FROM patient p, condition c WHERE c.patient_id = p.id"
+      , "FROM must hold one item" )
+    ; ( "a COUNT with DISTINCT"
+      , "SELECT COUNT(DISTINCT p.id) FROM patient p"
+      , "agg_distinct" )
+    ; "a COUNT of a column", "SELECT COUNT(p.id) FROM patient p", "count is not taken"
+    ; ( "a query with no aggregate"
+      , "SELECT p.id FROM patient p GROUP BY p.id"
+      , "must aggregate" )
+    ; "a syntax error", "SELEC COUNT(*) FROM patient p", "syntax error"
+    ; ( "an alias bound twice"
+      , "SELECT COUNT(*) FROM patient p JOIN condition p ON p.id = p.patient_id"
+      , "bound twice" )
+    ; ( "a NOT IN"
+      , "SELECT COUNT(*) FROM condition c WHERE c.code NOT IN ('E11')"
+      , "AEXPR_IN" )
+    ; ( "a condition of WHERE on two relations"
+      , "SELECT COUNT(*) FROM patient p JOIN condition c ON c.patient_id = p.id WHERE \
+         c.onset < p.birth"
+      , "speak of one relation" )
+    ]
+  in
+  (* Whether [part] occurs in [whole]. *)
+  let contains whole part =
+    let n = Stdlib.String.length part in
+    let rec at i =
+      i + n <= Stdlib.String.length whole
+      && (Stdlib.String.sub whole i n = part || at (i + 1))
+    in
+    at 0
+  in
+  let failures =
+    Stdlib.List.filter_map
+      (fun (label, sql, e) ->
+         match Elaboration.elaborate sql with
+         | Ok e' when e' = e -> None
+         | Ok _ -> Some (label ^ ": elaborated into another expression")
+         | Error f -> Some (label ^ ": rejected, " ^ f.Elaboration.message))
+      accepted
+    @ Stdlib.List.filter_map
+        (fun (label, sql, part) ->
+           match Elaboration.elaborate sql with
+           | Ok _ -> Some (label ^ ": elaborated, and must be rejected")
+           | Error f when contains f.Elaboration.message part -> None
+           | Error f ->
+             Some
+               (label
+                ^ ": rejected with \""
+                ^ f.Elaboration.message
+                ^ "\", which does not say \""
+                ^ part
+                ^ "\""))
+        rejected
+  in
+  Stdlib.List.iter (fun f -> prerr_endline ("failed: " ^ f)) failures;
+  if failures <> []
+  then exit 1
+  else
+    print_endline
+      (Printf.sprintf
+         "elaboration_test: %d cases passed"
+         (Stdlib.List.length accepted + Stdlib.List.length rejected))
+;;
