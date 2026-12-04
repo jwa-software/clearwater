@@ -14,7 +14,7 @@ bug-reports: "https://github.com/jwa-software/clearwater/issues"
 depends: [
   "dune" {>= "3.21"}
   "rocq-core" {>= "9.3" & < "9.4~"}
-  "rocq-jw" {= "0.15.3"}
+  "rocq-jw" {= "0.15.5"}
   "pg_query" {= "0.9.8"}
   "yojson" {>= "2.0"}
   "ocamlformat" {with-dev-setup & = "0.30.0"}
