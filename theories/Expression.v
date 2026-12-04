@@ -42,8 +42,10 @@ Module Expression. (* Expression *)
  * [Aggregate ks gs e] groups the tuples of [e] by the attributes [ks] and
  * computes the aggregators [gs] over each group; [Project b e] keeps the
  * attributes [b] of each tuple of [e]; [Distinct e] keeps each tuple of [e]
- * once. A query is an [Aggregate]. What the operators compute is given by
- * [evaluate].
+ * once; [SemiJoin a b e1 e2] keeps the tuples of [e1] that have a partner
+ * in [e2], as [EXISTS] does; [LeftJoin a b e1 e2] is [Join a b e1 e2] with
+ * every tuple of [e1] that has no partner kept as well. A query is an
+ * [Aggregate]. What the operators compute is given by [evaluate].
  *)
 (* Expression.T *)
 Inductive T : Type :=
@@ -52,14 +54,16 @@ Inductive T : Type :=
   | Join      : Attribute -> Attribute -> T -> T -> T
   | Aggregate : List Attribute -> List Aggregator -> T -> T
   | Project   : List Attribute -> T -> T
-  | Distinct  : T -> T.
+  | Distinct  : T -> T
+  | SemiJoin  : Attribute -> Attribute -> T -> T -> T
+  | LeftJoin  : Attribute -> Attribute -> T -> T -> T.
 
 Abbreviation Expression := T.
 
 (* The eliminator that [match ... per] takes, written out. [Filter],
- * [Aggregate], [Project] and [Distinct] have one expression and [Join] two,
- * so their steps take a hypothesis for each, stated right after the
- * expression it is about.
+ * [Aggregate], [Project] and [Distinct] have one expression and the three
+ * joins two, so their steps take a hypothesis for each, stated right after
+ * the expression it is about.
  *)
 (* Expression.induction *)
 Definition induction
@@ -72,6 +76,10 @@ Definition induction
         P (Aggregate ks gs e)) ->
       (forall (b : List Attribute) (e : Expression), P e -> P (Project b e)) ->
       (forall (e : Expression), P e -> P (Distinct e)) ->
+      (forall (a : Attribute) (b : Attribute) (e1 : Expression), P e1 ->
+        forall (e2 : Expression), P e2 -> P (SemiJoin a b e1 e2)) ->
+      (forall (a : Attribute) (b : Attribute) (e1 : Expression), P e1 ->
+        forall (e2 : Expression), P e2 -> P (LeftJoin a b e1 e2)) ->
       (forall (e : Expression), P e)
   := fun (P : Expression -> Prop)
       (scan : forall (r : Ascii.String) (a : Ascii.String), P (Scan r a))
@@ -81,7 +89,11 @@ Definition induction
       (aggregate : forall (ks : List Attribute) (gs : List Aggregator) (e : Expression),
                      P e -> P (Aggregate ks gs e))
       (project : forall (b : List Attribute) (e : Expression), P e -> P (Project b e))
-      (distinct : forall (e : Expression), P e -> P (Distinct e)) .
+      (distinct : forall (e : Expression), P e -> P (Distinct e))
+      (semijoin : forall (a : Attribute) (b : Attribute) (e1 : Expression), P e1 ->
+                    forall (e2 : Expression), P e2 -> P (SemiJoin a b e1 e2))
+      (left_join : forall (a : Attribute) (b : Attribute) (e1 : Expression), P e1 ->
+                     forall (e2 : Expression), P e2 -> P (LeftJoin a b e1 e2)) .
       fix go (e : Expression) : P e :=
         match e with
         | Scan r a            => scan r a
@@ -90,6 +102,8 @@ Definition induction
         | Aggregate ks gs e'  => aggregate ks gs e' (go e')
         | Project b e'        => project b e' (go e')
         | Distinct e'         => distinct e' (go e')
+        | SemiJoin a b e1 e2  => semijoin a b e1 (go e1) e2 (go e2)
+        | LeftJoin a b e1 e2  => left_join a b e1 (go e1) e2 (go e2)
         end.
 
 (* What an expression computes on a database: a relation annotated in the
@@ -103,9 +117,10 @@ Definition induction
  * indicator is used. A projection adds up the annotations of the tuples
  * that agree on the attributes kept; [Distinct] sends every annotation
  * that is not [zero] to [one], which needs [zero] to be recognised, hence
- * [Comparable K]. An aggregate is not an operation of a semiring and needs
- * the counts of the natural numbers, so its meaning is a parameter here,
- * supplied where the annotations are counts.
+ * [Comparable K]; the semijoin and the left join are those of
+ * [Database.Relation]. An aggregate is not an operation of a semiring and
+ * needs the counts of the natural numbers, so its meaning is a parameter
+ * here, supplied where the annotations are counts.
  * [plus], [zero], [times] and [one] are those of the semiring, [aggregate]
  * gives the result of grouping by attributes and computing aggregators
  * over a relation, [d] is the database and [e] the expression. Returns the
@@ -141,6 +156,14 @@ Fixpoint evaluate {K : Type} {C : Comparable K}
   | Distinct e'        =>
       Map.Sorted.Annotated.map (Support.indicator zero one)
         (evaluate plus zero times one aggregate d e')
+  | SemiJoin a b e1 e2 =>
+      Database.Relation.semijoin plus zero times one a b
+        (evaluate plus zero times one aggregate d e1)
+        (evaluate plus zero times one aggregate d e2)
+  | LeftJoin a b e1 e2 =>
+      Database.Relation.left_join plus zero times one a b
+        (evaluate plus zero times one aggregate d e1)
+        (evaluate plus zero times one aggregate d e2)
   end.
 
 Module evaluation. (* Expression.evaluation *)
@@ -174,6 +197,8 @@ Proof.
   | Aggregate ks gs (e' by IH)
   | Project b (e' by IH)
   | Distinct (e' by IH)
+  | SemiJoin a b (e1 by IH1) (e2 by IH2)
+  | LeftJoin a b (e1 by IH1) (e2 by IH2)
   end per Expression.induction.
   - ipso (Map.Sorted.Annotated.pushforward.congruence _ _ _ (&hd &r)).
   - ipso (Map.Sorted.Annotated.scaling.congruence _ _ _ &IH).
@@ -189,6 +214,8 @@ Proof.
            (@Support.indicator.specification _ &plus &zero &times &one &S &C &zero),
            (Identity.reflexivity &zero)).
     ipso (Map.Sorted.Annotated.mapping.congruence _ _ _ _ _ &z &IH).
+  - ipso (Database.Relation.semijoin.congruence &a &b _ _ _ _ &IH1 &IH2).
+  - ipso (Database.Relation.left_join.congruence &a &b _ _ _ _ &IH1 &IH2).
 Qed.
 
 End evaluation. (* Expression.evaluation *)
