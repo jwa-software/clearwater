@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
  *)
 
-(* Reading a signature from a file. A file that declares the relations of the
-   counting query of section 1.2, and an observation whose validity is a
-   conjunction, must give exactly the relations written here; files at fault
-   must be refused with a message that says why. The files are written by the
-   test into the directory of temporary files, so that no file of the
-   repository has to hold JSON. *)
+(* Reading a signature from a file. A file that declares the relations of a
+   count of conditions coded as type 2 diabetes, and an observation whose
+   validity is a conjunction, must give exactly the relations written here;
+   files at fault must be refused with a message that says why. The files
+   are written by the test into the directory of temporary files, so that no
+   file of the repository has to hold JSON. *)
 
 open Clearwater
 open Clearwater_trusted
@@ -94,7 +94,7 @@ let () =
   in
   let failures =
     (match Declaration.read good with
-     | Error message -> [ "the signature of 1.2 was refused: " ^ message ]
+     | Error message -> [ "the signature of the counts was refused: " ^ message ]
      | Ok s ->
        Stdlib.List.filter_map
          (fun (n, r) ->

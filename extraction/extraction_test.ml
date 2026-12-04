@@ -2,10 +2,12 @@
  * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
  *)
 
-(* The check of the first property, as extracted, on the counting query of
-   section 1.2 of the specification and on two variants of it. Each case
-   gives the obstructions that the check must report, exactly; the test
-   fails on the first difference and names the case. *)
+(* The check of the first property, as extracted, on a query that counts the
+   conditions coded as type 2 diabetes, on the same query with its scan of
+   [condition] guarded, and on three small counts: of a relation that is not
+   declared, and of observations under a validity of two conjuncts. Each
+   case gives the obstructions that the check must report, exactly; the
+   test names every case that fails. *)
 
 (* [Clearwater] has a [List] module of its own, which [open Clearwater] puts
    in front of OCaml's, so OCaml's is written [Stdlib.List]. *)
@@ -34,9 +36,10 @@ let ascii_string s =
 let attribute alias column = ascii_string alias, ascii_string column
 
 let () =
-  (* The signature of the three relations of the query: a condition whose
+  (* The signature of the relations of the queries: a condition whose
      verification status is [refuted] does not count; [condition_coding]
-     has no key, since a condition may have several codings. *)
+     has no key, since a condition may have several codings; an observation
+     counts unless its status is [entered-in-error] or [cancelled]. *)
   let signature =
     Map.Sorted.Coq_convert.Coq_from.list
       Ascii.String.compare
@@ -94,9 +97,9 @@ let () =
       , Expression.Filter
           (filter, Expression.Scan (ascii_string "observation", ascii_string "o")) )
   in
-  (* The query of 1.2 around a given scan of [condition]: the condition on
-     the codes is on the scan of [condition_coding], where elaboration puts
-     it, since it speaks of that relation only. *)
+  (* The count of type 2 diabetes around a given scan of [condition]: the
+     condition on the codes is on the scan of [condition_coding], where
+     elaboration puts it, since it speaks of that relation only. *)
   let query condition =
     Expression.Aggregate
       ( []
@@ -123,7 +126,7 @@ let () =
       )
   in
   let cases =
-    [ ( "the query of 1.2, whose scan of condition no filter guards"
+    [ ( "the count of type 2 diabetes, whose scan of condition no filter guards"
       , query (Expression.Scan (ascii_string "condition", ascii_string "c"))
       , [ Noninterference.Obstruction.UnguardedScan
             (ascii_string "condition", ascii_string "c")
