@@ -4,7 +4,7 @@
 
 From JW Require Import Core.All.
 From JW Require Import Types.All.
-From JW Require Import Coding.All.
+From JW Require Import Coding.Text.All.
 From Clearwater Require Import Value.
 From Clearwater Require Import Predicate.
 
