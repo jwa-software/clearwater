@@ -142,6 +142,16 @@ Definition alias := fun (a : Attribute) . Product.first a.
 (* [Attribute -> Ascii.String] *)
 Definition column := fun (a : Attribute) . Product.second a.
 
+(* The same column under another alias, as when a predicate written for a
+ * relation is read at the alias that a query gives that relation.
+ * [n] is the new alias and [a] the attribute. Returns the attribute with the
+ * column of [a] and the alias [n].
+ *)
+(* Attribute.set_alias *)
+(* [Ascii.String -> Attribute -> Attribute] *)
+Definition set_alias := fun (n : Ascii.String) (a : Attribute) .
+  Product.introduction n (column a).
+
 End Attribute. (* Attribute *)
 
 Abbreviation Attribute := Attribute.T.
