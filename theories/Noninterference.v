@@ -360,4 +360,41 @@ Proof.
     ipso (&hagg &ks &gs _ _ (&IH &h')).
 Qed.
 
+(* Noninterference: two databases whose valid parts coincide give coinciding
+ * results to an expression in which the check finds no obstruction. No
+ * record that the signature calls invalid, added or taken away in any
+ * number, changes what such an expression computes, and the databases need
+ * not satisfy their keys. In the natural numbers, where an annotation is a
+ * count, this is the property for queries that count. It follows from the
+ * factorization on each side and from congruence between the valid parts.
+ *)
+(* Noninterference.invariance *)
+Theorem invariance
+  : forall {K : Type} {plus : K -> K -> K} {zero : K} {times : K -> K -> K} {one : K}
+      {S : Semi.Ring plus zero times one}
+      (aggregate
+        : List Attribute -> List Aggregator -> Database.Relation.T K -> Database.Relation.T K)
+      (s : Signature) (d1 : Database K) (d2 : Database K) (e : Expression),
+      (forall (ks : List Attribute) (gs : List Aggregator) (m1 : Database.Relation.T K)
+         (m2 : Database.Relation.T K),
+         Map.Sorted.Annotated.Coincident zero m1 m2 ->
+         Map.Sorted.Annotated.Coincident zero (aggregate ks gs m1) (aggregate ks gs m2)) ->
+      Signature.Aliased s -> Database.Aliased zero d1 -> Database.Aliased zero d2 ->
+      obstructions s e = []%list ->
+      Database.Coincident zero
+        (Database.valid_part zero times one s d1) (Database.valid_part zero times one s d2) ->
+      Map.Sorted.Annotated.Coincident zero
+        (Expression.evaluate plus zero times one aggregate d1 e)
+        (Expression.evaluate plus zero times one aggregate d2 e).
+Proof.
+  intros K plus zero times one S aggregate s d1 d2 e hagg hsig hd1 hd2 h hv.
+  ipso
+    (Map.Sorted.Annotated.coincidence.transitivity _ _ _ _
+      (factorization &aggregate &s &d1 &e &hagg &hsig &hd1 &h)
+      (Map.Sorted.Annotated.coincidence.transitivity _ _ _ _
+        (Expression.evaluation.congruence &aggregate _ _ &e &hagg &hv)
+        (Map.Sorted.Annotated.coincidence.symmetry _ _ _
+          (factorization &aggregate &s &d2 &e &hagg &hsig &hd2 &h)))).
+Qed.
+
 End Noninterference. (* Noninterference *)

@@ -123,6 +123,45 @@ Fixpoint evaluate {K : Type} (plus : K -> K -> K) (zero : K) (times : K -> K -> 
   | Aggregate ks gs e' => aggregate ks gs (evaluate plus zero times one aggregate d e')
   end.
 
+Module evaluation. (* Expression.evaluation *)
+
+(* Databases that annotate every tuple alike give results that annotate
+ * every tuple alike: every operator respects coincidence, an aggregate as
+ * long as its meaning does. No guard is needed.
+ *)
+(* Expression.evaluation.congruence *)
+Theorem congruence
+  : forall {K : Type} {plus : K -> K -> K} {zero : K} {times : K -> K -> K} {one : K}
+      {S : Semi.Ring plus zero times one}
+      (aggregate
+        : List Attribute -> List Aggregator -> Database.Relation.T K -> Database.Relation.T K)
+      (d1 : Database K) (d2 : Database K) (e : Expression),
+      (forall (ks : List Attribute) (gs : List Aggregator) (m1 : Database.Relation.T K)
+         (m2 : Database.Relation.T K),
+         Map.Sorted.Annotated.Coincident zero m1 m2 ->
+         Map.Sorted.Annotated.Coincident zero (aggregate ks gs m1) (aggregate ks gs m2)) ->
+      Database.Coincident zero d1 d2 ->
+      Map.Sorted.Annotated.Coincident zero
+        (evaluate plus zero times one aggregate d1 e)
+        (evaluate plus zero times one aggregate d2 e).
+Proof.
+  intros K plus zero times one S aggregate d1 d2 e hagg hd.
+  match &e with
+  | Scan r a
+  | Filter p (e' by IH)
+  | Join a b (e1 by IH1) (e2 by IH2)
+  | Aggregate ks gs (e' by IH)
+  end per Expression.induction.
+  - ipso (Map.Sorted.Annotated.pushforward.congruence _ _ _ (&hd &r)).
+  - ipso (Map.Sorted.Annotated.scaling.congruence _ _ _ &IH).
+  - ipso
+      (Map.Sorted.Annotated.scaling.congruence _ _ _
+        (Map.Sorted.Annotated.convolution.congruence _ _ _ _ _ &IH1 &IH2)).
+  - ipso (&hagg &ks &gs _ _ &IH).
+Qed.
+
+End evaluation. (* Expression.evaluation *)
+
 End Expression. (* Expression *)
 
 Abbreviation Expression := Expression.T.
