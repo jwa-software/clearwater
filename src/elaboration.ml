@@ -288,8 +288,10 @@ let rec from_item json =
    directly above the scan, the conjuncts in the order given. All joins of
    the fragment are inner, so a conjunct of [WHERE] may go down to its scan.
    A conjunct is not moved below a projection, which may drop the attribute
-   it speaks of, nor below [Distinct]; FROM never elaborates into either, so
-   that case is rejected rather than guessed.
+   it speaks of, nor below [Distinct], a semijoin or a left join, where a
+   condition on the right side changes which tuples of the left have a
+   partner; FROM never elaborates into any of them, so that case is
+   rejected rather than guessed.
    [groups] pairs aliases with their conjuncts and [e] is the expression.
    Returns [e] with the filters in place. *)
 let rec place_filters groups e =
@@ -303,8 +305,11 @@ let rec place_filters groups e =
   | Expression.Filter (p, e') -> Expression.Filter (p, place_filters groups e')
   | Expression.Aggregate (ks, gs, e') ->
     Expression.Aggregate (ks, gs, place_filters groups e')
-  | Expression.Project _ | Expression.Distinct _ ->
-    reject "a projection or DISTINCT inside FROM is not taken"
+  | Expression.Project _
+  | Expression.Distinct _
+  | Expression.SemiJoin _
+  | Expression.LeftJoin _ ->
+    reject "a projection, DISTINCT, EXISTS or LEFT JOIN inside FROM is not taken"
 ;;
 
 (* An item of [SELECT] that aggregates: [COUNT] over all rows, or [SUM],
