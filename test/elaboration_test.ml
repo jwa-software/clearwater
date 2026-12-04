@@ -24,7 +24,8 @@ let () =
   let text s = Operand.Constant (Value.Text (Elaboration.ascii_string s)) in
   let number n =
     Operand.Constant
-      (Value.Number (Rational.Coq_convert.Coq_from.integer (Elaboration.integer n)))
+      (Value.Number
+         (Rational.Fast.Coq_convert.Coq_from.Coq_bin.signed (Elaboration.integer n)))
   in
   let compare c a b = Predicate.Comparison (c, a, b) in
   let scan r a = Expression.Scan (name r, name a) in
