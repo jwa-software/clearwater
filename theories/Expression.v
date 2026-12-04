@@ -7,6 +7,7 @@ From JW Require Import Types.All.
 From JW Require Import Coding.Text.All.
 From Clearwater Require Import Value.
 From Clearwater Require Import Predicate.
+From Clearwater Require Import Database.
 
 Local Unset Elimination Schemes.
 
@@ -35,12 +36,12 @@ Module Expression. (* Expression *)
 
 (* The core language that a query of SQL is elaborated into: an expression
  * of the algebra of relations. [Scan r a] reads the relation named [r] under
- * the alias [a]; [Filter p e] keeps the rows of [e] for which [p] is true;
- * [Join a b e1 e2] pairs a row of [e1] with a row of [e2] where the
- * attribute [a] of the first equals the attribute [b] of the second;
- * [Aggregate ks gs e] groups the rows of [e] by the attributes [ks] and
+ * the alias [a]; [Filter p e] keeps the tuples of [e] for which [p] is
+ * true; [Join a b e1 e2] pairs a tuple of [e1] with a tuple of [e2] where
+ * the attribute [a] of the first equals the attribute [b] of the second;
+ * [Aggregate ks gs e] groups the tuples of [e] by the attributes [ks] and
  * computes the aggregators [gs] over each group. A query is an [Aggregate].
- * What the operators compute is not given here.
+ * What the operators compute is given by [evaluate].
  *)
 (* Expression.T *)
 Inductive T : Type :=
@@ -79,6 +80,48 @@ Definition induction
         | Join a b e1 e2      => join a b e1 (go e1) e2 (go e2)
         | Aggregate ks gs e'  => aggregate ks gs e' (go e')
         end.
+
+(* What an expression computes on a database: a relation annotated in the
+ * semiring of the database, in the natural numbers how often each tuple of
+ * the result occurs. A scan reads the relation and sets the alias of the
+ * query on every tuple; a filter multiplies each annotation by the
+ * indicator of its predicate; a join
+ * multiplies the annotations of every two tuples, at the two tuples put
+ * together, and keeps the pairs that agree on the two attributes. That
+ * condition is the comparison [a = b] of SQL, which is false or unknown
+ * where either side is [Null], so its indicator is used. An aggregate is
+ * not an operation of a semiring and needs the counts of the natural
+ * numbers, so its meaning is a parameter here, supplied where the
+ * annotations are counts.
+ * [plus], [zero], [times] and [one] are those of the semiring, [aggregate]
+ * gives the result of grouping by attributes and computing aggregators
+ * over a relation, [d] is the database and [e] the expression. Returns the
+ * relation that [e] computes on [d].
+ *)
+(* Expression.evaluate *)
+(* [forall {K : Type}, (K -> K -> K) -> K -> (K -> K -> K) -> K ->
+ *   (List Attribute -> List Aggregator -> Database.Relation.T K -> Database.Relation.T K) ->
+ *   Database K -> Expression -> Database.Relation.T K]
+ *)
+Fixpoint evaluate {K : Type} (plus : K -> K -> K) (zero : K) (times : K -> K -> K) (one : K)
+  (aggregate : List Attribute -> List Aggregator -> Database.Relation.T K -> Database.Relation.T K)
+  (d : Database K) (e : Expression) {struct e} : Database.Relation.T K :=
+  match e with
+  | Scan r a           =>
+      Map.Sorted.Annotated.pushforward plus zero Tuple.compare (Tuple.set_alias a) (d r)
+  | Filter p e'        =>
+      Map.Sorted.Annotated.scale times (Predicate.indicator zero one p)
+        (evaluate plus zero times one aggregate d e')
+  | Join a b e1 e2     =>
+      Map.Sorted.Annotated.scale times
+        (Predicate.indicator zero one
+          (Predicate.Comparison Comparator.EqualTo (Operand.Attribute a) (Operand.Attribute b)))
+        (Map.Sorted.Annotated.convolution plus zero times Tuple.compare
+          (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list)
+          (evaluate plus zero times one aggregate d e1)
+          (evaluate plus zero times one aggregate d e2))
+  | Aggregate ks gs e' => aggregate ks gs (evaluate plus zero times one aggregate d e')
+  end.
 
 End Expression. (* Expression *)
 
