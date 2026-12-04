@@ -14,7 +14,6 @@
 
 (package
  (name clearwater)
- (allow_empty)
  (synopsis "A certified checker that accepts or rejects SQL written by a language model")
  (description
   "Clearwater reads a SQL query and accepts it or rejects it; it never changes it. A query that it accepts is free of two kinds of counting error: a record that the data marks as invalid cannot change its result, and no key of the declared grain is counted more than once within a group. The checker is written in Rocq on the JW library and extracted to OCaml.")
