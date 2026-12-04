@@ -43,14 +43,16 @@ Extract Inductive JW.Types.Collection.List.List.T       => "list"   [ "[]" "(::)
 
 (* The modules of the checker, and the modules of JW whose values a caller
  * builds at its border: the text of a name, the bytes it is spelled from,
- * and the map that holds a signature. What they need comes along into the
- * same file. The proofs are erased.
+ * the map that holds a signature, and the rational that an integer written
+ * in a query stands for. What they need comes along into the same file.
+ * The proofs are erased.
  *)
 Extraction "Clearwater.ml"
   JW.Coding.Machine.Bit.Bit
   JW.Coding.Machine.Byte.Byte
   JW.Coding.Text.Ascii.Ascii
   JW.Types.Collection.Map.Map
+  JW.Types.Number.Rational.Rational.convert.from.integer
   Clearwater.Value.Value
   Clearwater.Value.Attribute
   Clearwater.Predicate.Operand

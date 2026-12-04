@@ -10,12 +10,13 @@ Local Unset Elimination Schemes.
 
 Module Value. (* Value *)
 
-(* What one cell of a table holds: an integer, a text, a truth value, or
- * [Null], the mark that the cell holds no value.
+(* What one cell of a table holds: a number, a text, a truth value, or
+ * [Null], the mark that the cell holds no value. A number is a rational,
+ * so that an average has a value; an integer is the rational over one.
  *)
 (* Value.T *)
 Inductive T : Type :=
-  | Number : Integer -> T
+  | Number : Rational -> T
   | Text   : Ascii.String -> T
   | Truth  : Bool -> T
   | Null   : T.
@@ -112,7 +113,7 @@ Instance Value_comparable
 
 (* A total order on values, so that a tuple of them can key a sorted map.
  * Across kinds the order means nothing: [Null], then truth values, then
- * integers, then texts. Within a kind it is the order of SQL: integers by
+ * numbers, then texts. Within a kind it is the order of SQL: numbers by
  * size, [false] before [true], texts byte by byte, which is PostgreSQL's
  * order of texts under the collation "C".
  * [v] is the first value and [w] the second. Returns how [v] stands to [w].
@@ -133,7 +134,7 @@ Definition compare := fun (v : Value) (w : Value) .
       end
   | Truth _,  _        => Comparison.Less
   | _,        Truth _  => Comparison.Greater
-  | Number m, Number n => Integer.compare m n
+  | Number m, Number n => Rational.compare m n
   | Number _, Text _   => Comparison.Less
   | Text _,   Number _ => Comparison.Greater
   | Text s,   Text t   => Ascii.String.compare s t
@@ -159,12 +160,13 @@ Proof.
   - match &m with | c | t | d | end.
     + match &n with | e | u | f | end.
       * simpl compare in &h1, &h2 |- *.
-        match (Integer.comparison.specification &a &c) with | s1 _ end.
-        match (Integer.comparison.specification &c &e) with | s2 _ end.
-        match (Integer.comparison.specification &a &e) with | s3 _ end.
+        match (Rational.comparison.specification &a &c) with | s1 _ end.
+        match (Rational.comparison.specification &c &e) with | s2 _ end.
+        match (Rational.comparison.specification &a &e) with | s3 _ end.
         ipso
           (modus aequans s3,
-            (Integer.order.strict.transitivity (modus aequans s1, &h1) (modus aequans s2, &h2))).
+            (Rational.order.strict.transitivity _ _ _
+              (modus aequans s1, &h1) (modus aequans s2, &h2))).
       * simpl compare in |- *. quod idem est.
       * simpl compare in &h2. ex &h2 quodlibet.
       * simpl compare in &h2. ex &h2 quodlibet.
@@ -252,7 +254,7 @@ Proof.
       match &v with | a | s | b | end.
       * match &w with | c | t | d | end.
         -- simpl compare in &e.
-           match (Integer.comparison.specification &a &c) with | _ q end.
+           match (Rational.comparison.specification &a &c) with | _ q end.
            leibniz (modus aequans &q, &e) in |- *.
            quod idem est.
         -- simpl compare in &e. ex &e quodlibet.
@@ -284,7 +286,7 @@ Proof.
       leibniz <- &e in |- *.
       match &v with | a | s | b | end.
       * simpl compare in |- *.
-        match (Integer.comparison.specification &a &a) with | _ q end.
+        match (Rational.comparison.specification &a &a) with | _ q end.
         ipso (modus aequans &q, (Identity.reflexivity &a)).
       * simpl compare in |- *.
         match (Ascii.String.comparison.specification &s &s) with | _ q end.
@@ -301,7 +303,7 @@ Proof.
   match &v with | a | s | b | end;
     match &w with | c | t | d | end;
     simpl compare, Comparison.transpose in |- *.
-  - ipso (Integer.comparison.antisymmetry &a &c).
+  - ipso (Rational.comparison.antisymmetry &a &c).
   - quod idem est.
   - quod idem est.
   - quod idem est.

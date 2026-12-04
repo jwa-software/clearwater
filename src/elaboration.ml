@@ -84,8 +84,9 @@ let attribute body =
 ;;
 
 (* An operand of a comparison: a column, or a constant that is a text or an
-   integer. A [NULL] written as a constant is not taken: SQL compares nothing
-   with it, and [IS NULL] says what is meant.
+   integer. An integer is the number over one, since a number of the core
+   language is a rational. A [NULL] written as a constant is not taken: SQL
+   compares nothing with it, and [IS NULL] says what is meant.
    [json] is the node. Returns the operand. *)
 let operand json =
   match json with
@@ -95,7 +96,9 @@ let operand json =
      | `Assoc [ ("String", s) ] ->
        Operand.Constant (Value.Text (ascii_string (member "str" s |> to_string)))
      | `Assoc [ ("Integer", i) ] ->
-       Operand.Constant (Value.Number (integer (member "ival" i |> to_int)))
+       Operand.Constant
+         (Value.Number
+            (Rational.Coq_convert.Coq_from.integer (integer (member "ival" i |> to_int))))
      | _ -> reject ?location:(location_in body) "a constant must be a text or an integer")
   | `Assoc [ (kind, body) ] ->
     reject
