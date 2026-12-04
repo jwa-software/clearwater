@@ -1,8 +1,8 @@
 ; SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
 ; SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
-; make build compiles the test; make test runs it.
+; make build compiles the tests; make test runs them.
 
-(test
- (name elaboration_test)
+(tests
+ (names elaboration_test declaration_test)
  (libraries clearwater_trusted clearwater_extraction))
