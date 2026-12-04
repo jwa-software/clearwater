@@ -52,7 +52,7 @@ Extraction "Clearwater.ml"
   JW.Coding.Machine.Byte.Byte
   JW.Coding.Text.Ascii.Ascii
   JW.Types.Collection.Map.Map
-  JW.Types.Number.Rational.Rational.convert.from.integer
+  JW.Types.Number.Rational.Rational.Fast.convert.from.bin.signed
   Clearwater.Value.Value
   Clearwater.Value.Attribute
   Clearwater.Predicate.Operand

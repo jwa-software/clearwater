@@ -12,11 +12,13 @@ Module Value. (* Value *)
 
 (* What one cell of a table holds: a number, a text, a truth value, or
  * [Null], the mark that the cell holds no value. A number is a rational,
- * so that an average has a value; an integer is the rational over one.
+ * so that an average has a value; an integer is the rational over one. It
+ * is JW's rational on binary numbers, so that a program extracted from
+ * these definitions computes with it at a usable speed.
  *)
 (* Value.T *)
 Inductive T : Type :=
-  | Number : Rational -> T
+  | Number : Rational.Fast.T -> T
   | Text   : Ascii.String -> T
   | Truth  : Bool -> T
   | Null   : T.
@@ -134,7 +136,7 @@ Definition compare := fun (v : Value) (w : Value) .
       end
   | Truth _,  _        => Comparison.Less
   | _,        Truth _  => Comparison.Greater
-  | Number m, Number n => Rational.compare m n
+  | Number m, Number n => Rational.Fast.compare m n
   | Number _, Text _   => Comparison.Less
   | Text _,   Number _ => Comparison.Greater
   | Text s,   Text t   => Ascii.String.compare s t
@@ -160,12 +162,12 @@ Proof.
   - match &m with | c | t | d | end.
     + match &n with | e | u | f | end.
       * simpl compare in &h1, &h2 |- *.
-        match (Rational.comparison.specification &a &c) with | s1 _ end.
-        match (Rational.comparison.specification &c &e) with | s2 _ end.
-        match (Rational.comparison.specification &a &e) with | s3 _ end.
+        match (Rational.Fast.comparison.specification &a &c) with | s1 _ end.
+        match (Rational.Fast.comparison.specification &c &e) with | s2 _ end.
+        match (Rational.Fast.comparison.specification &a &e) with | s3 _ end.
         ipso
           (modus aequans s3,
-            (Rational.order.strict.transitivity _ _ _
+            (Rational.Fast.order.strict.transitivity _ _ _
               (modus aequans s1, &h1) (modus aequans s2, &h2))).
       * simpl compare in |- *. quod idem est.
       * simpl compare in &h2. ex &h2 quodlibet.
@@ -254,7 +256,7 @@ Proof.
       match &v with | a | s | b | end.
       * match &w with | c | t | d | end.
         -- simpl compare in &e.
-           match (Rational.comparison.specification &a &c) with | _ q end.
+           match (Rational.Fast.comparison.specification &a &c) with | _ q end.
            leibniz (modus aequans &q, &e) in |- *.
            quod idem est.
         -- simpl compare in &e. ex &e quodlibet.
@@ -286,7 +288,7 @@ Proof.
       leibniz <- &e in |- *.
       match &v with | a | s | b | end.
       * simpl compare in |- *.
-        match (Rational.comparison.specification &a &a) with | _ q end.
+        match (Rational.Fast.comparison.specification &a &a) with | _ q end.
         ipso (modus aequans &q, (Identity.reflexivity &a)).
       * simpl compare in |- *.
         match (Ascii.String.comparison.specification &s &s) with | _ q end.
@@ -303,7 +305,7 @@ Proof.
   match &v with | a | s | b | end;
     match &w with | c | t | d | end;
     simpl compare, Comparison.transpose in |- *.
-  - ipso (Rational.comparison.antisymmetry &a &c).
+  - ipso (Rational.Fast.comparison.antisymmetry &a &c).
   - quod idem est.
   - quod idem est.
   - quod idem est.
