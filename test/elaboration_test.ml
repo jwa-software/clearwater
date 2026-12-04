@@ -5,9 +5,9 @@
 (* Elaboration on queries inside the fragment, each of which must give
    exactly the expression written here, and on forms outside it, each of
    which must be rejected with a message that says why. The first accepted
-   query is the counting query of section 1.2 of the specification, whose
-   expression the test of the extraction builds by hand too. The test
-   reports every case that fails and names it. *)
+   query counts the conditions coded as type 2 diabetes; the test of the
+   extraction builds its expression by hand too. The test reports every
+   case that fails and names it. *)
 
 open Clearwater
 open Clearwater_trusted
@@ -26,7 +26,7 @@ let () =
   let compare c a b = Predicate.Comparison (c, a, b) in
   let scan r a = Expression.Scan (name r, name a) in
   let accepted =
-    [ ( "the query of 1.2"
+    [ ( "the count of type 2 diabetes"
       , "SELECT COUNT(*) FROM patient p JOIN condition c ON c.patient_id = p.id JOIN \
          condition_coding cc ON cc.condition_id = c.id WHERE cc.code IN ('E11', \
          '44054006')"

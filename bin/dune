@@ -1,0 +1,10 @@
+; SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
+; SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+; The executable clearwater. Its module is main, not clearwater, since
+; Clearwater is the module of the extracted checker.
+
+(executable
+ (name main)
+ (public_name clearwater)
+ (libraries clearwater_trusted))
