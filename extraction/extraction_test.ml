@@ -59,7 +59,40 @@ let () =
             ( [ ascii_string "condition_id"; ascii_string "system"; ascii_string "code" ]
             , None
             , None ) )
+      ; ( ascii_string "observation"
+        , Signature.Relation.Coq_introduction
+            ( [ ascii_string "id"; ascii_string "patient_id"; ascii_string "status" ]
+            , Some (ascii_string "id")
+            , Some
+                (Predicate.And
+                   ( Predicate.IsDistinctFrom
+                       ( Operand.Attribute (attribute "observation" "status")
+                       , Operand.Constant (Value.Text (ascii_string "entered-in-error"))
+                       )
+                   , Predicate.IsDistinctFrom
+                       ( Operand.Attribute (attribute "observation" "status")
+                       , Operand.Constant (Value.Text (ascii_string "cancelled")) ) )) ) )
       ]
+  in
+  (* A count over the observations under the conditions [ps], each on the
+     status of [o], with the [ps] joined by [AND] in one filter. *)
+  let observations ps =
+    let excluded s =
+      Predicate.IsDistinctFrom
+        ( Operand.Attribute (attribute "o" "status")
+        , Operand.Constant (Value.Text (ascii_string s)) )
+    in
+    let filter =
+      match Stdlib.List.rev_map excluded ps with
+      | last :: before ->
+        Stdlib.List.fold_left (fun q p -> Predicate.And (p, q)) last before
+      | [] -> invalid_arg "observations: no condition"
+    in
+    Expression.Aggregate
+      ( []
+      , [ Aggregator.Count ]
+      , Expression.Filter
+          (filter, Expression.Scan (ascii_string "observation", ascii_string "o")) )
   in
   (* The query of 1.2 around a given scan of [condition]: the condition on
      the codes is on the scan of [condition_coding], where elaboration puts
@@ -109,6 +142,14 @@ let () =
           , [ Aggregator.Count ]
           , Expression.Scan (ascii_string "encounter", ascii_string "e") )
       , [ Noninterference.Obstruction.UndeclaredRelation (ascii_string "encounter") ] )
+    ; ( "a validity of two conjuncts, both on the scan in the other order"
+      , observations [ "cancelled"; "entered-in-error" ]
+      , [] )
+    ; ( "a validity of two conjuncts, one of them missing from the scan"
+      , observations [ "entered-in-error" ]
+      , [ Noninterference.Obstruction.UnguardedScan
+            (ascii_string "observation", ascii_string "o")
+        ] )
     ]
   in
   let failed =

@@ -39,9 +39,14 @@ Abbreviation Obstruction := Obstruction.T.
 
 (* Every obstruction to the first property in an expression, in one pass.
  * A scan of a relation whose signature gives a predicate of validity must
- * stand directly under a filter that has that predicate, read at the alias
- * of the scan, among its conjuncts; only the filter directly above the scan
- * counts, which can reject a query and never admits one wrongly. A scan of
+ * stand directly under a filter that has every conjunct of that predicate,
+ * read at the alias of the scan, among its own conjuncts. The two are
+ * compared conjunct by conjunct because a validity is often a conjunction,
+ * as two statuses excluded each by [IS DISTINCT FROM] so that a record with
+ * no status still counts, and the conjuncts of a filter are taken apart,
+ * so a conjunction is never one of them whole. Only the filter directly
+ * above the scan counts, which can reject a query and never admits one
+ * wrongly. A scan of
  * a relation all of whose records count needs no filter. The case of a scan
  * is written twice, once bare and once under a filter, so that no helper is
  * needed.
@@ -71,10 +76,15 @@ Fixpoint obstructions (s : Signature) (e : Expression) {struct e} : List Obstruc
               | None   => []%list
               | Some v =>
                   match List.fold.right
-                          (fun (q : Predicate) (found : Bool) .
-                             (Predicate.equal_to (Predicate.set_alias a v) q || found)%bool)
-                          false
-                          (Predicate.conjuncts p) with
+                          (fun (w : Predicate) (all : Bool) .
+                             (List.fold.right
+                                (fun (q : Predicate) (found : Bool) .
+                                   (Predicate.equal_to w q || found)%bool)
+                                false
+                                (Predicate.conjuncts p)
+                              && all)%bool)
+                          true
+                          (Predicate.conjuncts (Predicate.set_alias a v)) with
                   | true  => []%list
                   | false => (Obstruction.UnguardedScan r a :: [])%list
                   end
