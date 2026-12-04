@@ -1,0 +1,37 @@
+; SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
+; SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+; Extract.v writes Clearwater.ml and Clearwater.mli; dune has to know the
+; module names before it runs the extraction, so they are listed here.
+
+(rocq.extraction
+ (prelude Extract)
+ (extracted_modules Clearwater)
+ (theories
+  Ltac2
+  JW
+  JW.Tactic
+  JW.Core
+  JW.Algebra
+  JW.Relation
+  JW.Types
+  JW.Coding
+  Clearwater)
+ (flags :standard -noinit))
+
+; The extracted code is generated: an unused variable or an unused match case
+; in it says nothing about the theories, so its warnings are off.
+
+(library
+ (name clearwater_extraction)
+ (modules Clearwater)
+ (wrapped false)
+ (flags
+  (:standard -w -a)))
+
+; make build compiles the test; make test runs it.
+
+(test
+ (name extraction_test)
+ (modules extraction_test)
+ (libraries clearwater_extraction))
