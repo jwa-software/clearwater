@@ -55,16 +55,25 @@ let ascii_string s =
        (Stdlib.List.of_seq (Stdlib.String.to_seq s)))
 ;;
 
-(* An OCaml integer as the extracted [Integer], whose magnitude is unary.
+(* An OCaml integer as the extracted [Bin.Signed], a sign over the binary
+   digits of the magnitude.
    [n] is the integer. Returns [Zero], or [Positive] or [Negative] of the
-   magnitude as a [Nat], which counts from one. *)
+   magnitude as a [Nat.Fast]: [Unity] is one, [AppendZero b] is twice [b] and
+   [AppendOne b] twice [b] and one, so the digits are built from the least
+   significant up. *)
 let integer n =
-  let rec go k = if k = 1 then Nat.One else Nat.Successor (go (k - 1)) in
+  let rec go k =
+    if k = 1
+    then Nat.Fast.Unity
+    else if k mod 2 = 0
+    then Nat.Fast.AppendZero (go (k / 2))
+    else Nat.Fast.AppendOne (go (k / 2))
+  in
   if n = 0
-  then Integer.Zero
+  then Bin.Signed.Zero
   else if n > 0
-  then Integer.Positive (go n)
-  else Integer.Negative (go (-n))
+  then Bin.Signed.Positive (go n)
+  else Bin.Signed.Negative (go (-n))
 ;;
 
 (* An attribute, from the body of a [ColumnRef]. Only a column written with
@@ -99,7 +108,8 @@ let operand json =
      | `Assoc [ ("Integer", i) ] ->
        Operand.Constant
          (Value.Number
-            (Rational.Coq_convert.Coq_from.integer (integer (member "ival" i |> to_int))))
+            (Rational.Fast.Coq_convert.Coq_from.Coq_bin.signed
+               (integer (member "ival" i |> to_int))))
      | _ -> reject ?location:(location_in body) "a constant must be a text or an integer")
   | `Assoc [ (kind, body) ] ->
     reject
