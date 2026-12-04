@@ -10,6 +10,7 @@ From Clearwater Require Import Predicate.
 From Clearwater Require Import Signature.
 From Clearwater Require Import Expression.
 From Clearwater Require Import Database.
+From Clearwater Require Import Aggregation.
 
 Local Unset Elimination Schemes.
 
@@ -456,6 +457,33 @@ Proof.
         (Expression.evaluation.congruence &aggregate _ _ &e &hagg &hv)
         (Map.Sorted.Annotated.coincidence.symmetry _ _ _
           (factorization &aggregate &s &d2 &e &hagg &hsig &hd2 &h)))).
+Qed.
+
+(* Noninterference for queries that count: in the natural numbers, with
+ * the aggregates that SQL computes, two databases whose valid parts
+ * coincide give coinciding results to an expression in which the check
+ * finds no obstruction. It is [invariance] with the meaning of
+ * [Aggregate] fixed, which respects coincidence.
+ *)
+(* Noninterference.counting *)
+Theorem counting
+  : forall (s : Signature) (d1 : Database Nat0.Fast) (d2 : Database Nat0.Fast) (e : Expression),
+      Signature.Aliased s ->
+      Database.Aliased Nat0.Fast.Zero d1 -> Database.Aliased Nat0.Fast.Zero d2 ->
+      obstructions s e = []%list ->
+      Database.Coincident Nat0.Fast.Zero
+        (Database.valid_part Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) s d1)
+        (Database.valid_part Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) s d2) ->
+      Map.Sorted.Annotated.Coincident Nat0.Fast.Zero
+        (Expression.evaluate Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+          (Nat0.Fast.Positive Nat.Fast.Unity) Aggregation.evaluate d1 e)
+        (Expression.evaluate Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+          (Nat0.Fast.Positive Nat.Fast.Unity) Aggregation.evaluate d2 e).
+Proof.
+  intros s d1 d2 e hsig hd1 hd2 h hv.
+  ipso
+    (invariance Aggregation.evaluate &s &d1 &d2 &e Aggregation.evaluation.congruence
+      &hsig &hd1 &hd2 &h &hv).
 Qed.
 
 End Noninterference. (* Noninterference *)
