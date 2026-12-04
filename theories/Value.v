@@ -340,18 +340,22 @@ Abbreviation Value := Value.T.
 
 Module Attribute. (* Attribute *)
 
-(* An attribute of a query: the alias of the relation that it comes from,
- * and a column of that relation, as [p.id] is the column [id] of the
- * relation that the query calls [p]. A pair of two texts, so that the
- * equality and the order of pairs in JW serve it.
+(* An attribute of a query: the table alias of the relation that it comes
+ * from, and a column of that relation, as [p.id] is the column [id] of the
+ * relation that [FROM patient p] calls [p]. Every alias in this code is
+ * such a table alias, the name that [FROM] binds to a relation; a column
+ * alias, which [AS] gives to a column of the result, is not used. A
+ * relation written in [FROM] without an alias has its own name as its
+ * table alias. A pair of two texts, so that the equality and the order of
+ * pairs in JW serve it.
  *)
 (* Attribute.T *)
 Abbreviation T := (Product Ascii.String Ascii.String).
 
 Abbreviation Attribute := T.
 
-(* The alias of the relation that an attribute comes from.
- * [a] is the attribute. Returns its alias, the [p] of [p.id].
+(* The table alias of the relation that an attribute comes from.
+ * [a] is the attribute. Returns its table alias, the [p] of [p.id].
  *)
 (* Attribute.alias *)
 (* [Attribute -> Ascii.String] *)
@@ -364,10 +368,11 @@ Definition alias := fun (a : Attribute) . Product.first a.
 (* [Attribute -> Ascii.String] *)
 Definition column := fun (a : Attribute) . Product.second a.
 
-(* The same column under another alias, as when a predicate written for a
- * relation is read at the alias that a query gives that relation.
- * [n] is the new alias and [a] the attribute. Returns the attribute with the
- * column of [a] and the alias [n].
+(* The same column under another table alias, as when a predicate written
+ * for a relation is read at the table alias that a query gives that
+ * relation.
+ * [n] is the new table alias and [a] the attribute. Returns the attribute
+ * with the column of [a] and the table alias [n].
  *)
 (* Attribute.set_alias *)
 (* [Ascii.String -> Attribute -> Attribute] *)

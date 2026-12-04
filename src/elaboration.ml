@@ -68,10 +68,11 @@ let integer n =
 ;;
 
 (* An attribute, from the body of a [ColumnRef]. Only a column written with
-   the alias of its relation, as [p.id], is taken: an unqualified column
-   would have to be found in the signature, which elaboration does not do.
-   [body] is the body of the node. Returns the pair of the alias and the
-   column. *)
+   the table alias of its relation, as [p.id] after [FROM patient p], is
+   taken: an unqualified column would have to be found in the signature,
+   which elaboration does not do. Every alias here is a table alias.
+   [body] is the body of the node. Returns the pair of the table alias and
+   the column. *)
 let attribute body =
   match member "fields" body |> to_list with
   | [ `Assoc [ ("String", alias) ]; `Assoc [ ("String", column) ] ] ->
@@ -206,13 +207,13 @@ let conjunction ps =
   | [] -> invalid_arg "conjunction: no predicate"
 ;;
 
-(* An item of [FROM]: a relation under an alias, or an inner join of two
-   items on one equality of an attribute of each side. Every other conjunct
-   of an [ON] must speak of one alias only; it is returned, to be put on the
-   scan of that alias. A relation written without an alias takes its name as
-   its alias. An alias bound twice is rejected: PostgreSQL would refuse the
-   query when it runs it, and the filters of the two scans could not be told
-   apart.
+(* An item of [FROM]: a relation under a table alias, or an inner join of
+   two items on one equality of an attribute of each side. Every other
+   conjunct of an [ON] must speak of one alias only; it is returned, to be
+   put on the scan of that alias. A relation written without an alias takes
+   its name as its table alias. An alias bound twice is rejected: PostgreSQL
+   would refuse the query when it runs it, and the filters of the two scans
+   could not be told apart.
    [json] is the node. Returns the expression, the aliases of its scans, and
    the conjuncts of its [ON]s that are not join keys. *)
 let rec from_item json =
