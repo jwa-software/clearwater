@@ -43,9 +43,16 @@ opam:
 
 # rocq-jw is not in the default opam repository; jwa-software publishes it in
 # its own, where each version names one commit of JW. The install takes
-# rocq-core, rocq-jw at the version that dune-project names, and the
-# ocamlformat that .ocamlformat pins; --with-dev-setup needs opam 2.2 or
-# later.
+# rocq-core, rocq-jw at the version that dune-project names, pg_query,
+# yojson, and the ocamlformat that .ocamlformat pins; --with-dev-setup needs
+# opam 2.2 or later.
+#
+# pg_query compiles the parser of PostgreSQL 13 that it carries, C written
+# before C23. A compiler that reads C23 by default, as GCC 15 and later do,
+# takes the declaration [bool (*walker) ()] for a function of no arguments
+# and refuses the build; -std=gnu17 makes it read the code as it was
+# written. The vendored Makefile adds its own flags to the CFLAGS it is
+# given, so this one reaches the compiler.
 deps:
 	opam repository add jwa-software git+https://github.com/jwa-software/opam-repository.git
-	opam install --deps-only --with-dev-setup --yes ./opam/clearwater.opam
+	CFLAGS=-std=gnu17 opam install --deps-only --with-dev-setup --yes ./opam/clearwater.opam
