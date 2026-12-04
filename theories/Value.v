@@ -437,6 +437,16 @@ Definition set_alias := fun (n : Ascii.String) (t : Tuple) .
       Product.introduction (Attribute.set_alias n (Product.first q)) (Product.second q))
     t.
 
+(* The part of a tuple on some of its attributes, as [SELECT] keeps some
+ * columns of a row.
+ * [b] is the attributes kept and [t] the tuple. Returns the pairs of [t]
+ * whose attribute is in [b], in the order of [t].
+ *)
+(* Tuple.project *)
+(* [List Attribute -> Tuple -> Tuple] *)
+Definition project := fun (b : List Attribute) (t : Tuple) .
+  List.filter (fun (q : Product Attribute Value) . List.test.member (Product.first q) b) t.
+
 (* Every attribute of a tuple is under one alias, as every attribute of a
  * record stored under the name of its relation is under that name.
  * [r] is the alias and [t] the tuple. Holds when each pair of [t] has an
