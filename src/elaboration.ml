@@ -287,6 +287,9 @@ let rec from_item json =
 (* Each conjunct put on the scan of the alias it speaks of, as one filter
    directly above the scan, the conjuncts in the order given. All joins of
    the fragment are inner, so a conjunct of [WHERE] may go down to its scan.
+   A conjunct is not moved below a projection, which may drop the attribute
+   it speaks of, nor below [Distinct]; FROM never elaborates into either, so
+   that case is rejected rather than guessed.
    [groups] pairs aliases with their conjuncts and [e] is the expression.
    Returns [e] with the filters in place. *)
 let rec place_filters groups e =
@@ -300,6 +303,8 @@ let rec place_filters groups e =
   | Expression.Filter (p, e') -> Expression.Filter (p, place_filters groups e')
   | Expression.Aggregate (ks, gs, e') ->
     Expression.Aggregate (ks, gs, place_filters groups e')
+  | Expression.Project _ | Expression.Distinct _ ->
+    reject "a projection or DISTINCT inside FROM is not taken"
 ;;
 
 (* An item of [SELECT] that aggregates: [COUNT] over all rows, or [SUM],
