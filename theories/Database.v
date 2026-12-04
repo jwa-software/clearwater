@@ -29,6 +29,193 @@ Definition T := fun (K : Type) . Map.Sorted Tuple.compare K.
 
 Abbreviation Relation := T.
 
+(* The tuples of [m1] that have a partner in [m2], as [EXISTS] keeps a row:
+ * each tuple [t1] keeps its annotation where some tuple [t2] of [m2] has
+ * [a] of [t1] equal to [b] of [t2], as SQL compares them, and gets [zero]
+ * where none has. How many partners [t1] has does not matter.
+ * [plus], [zero], [times] and [one] are those of the semiring, [a] and [b]
+ * the attributes compared, [m1] the relation kept from and [m2] the one
+ * searched. Returns the tuples of [m1] that have a partner.
+ *)
+(* Database.Relation.semijoin *)
+(* [forall {K : Type}, Comparable K -> (K -> K -> K) -> K -> (K -> K -> K) -> K ->
+ *   Attribute -> Attribute -> T K -> T K -> T K]
+ *)
+Definition semijoin
+  := fun {K : Type} {C : Comparable K} (plus : K -> K -> K) (zero : K) (times : K -> K -> K)
+      (one : K) (a : Attribute) (b : Attribute) (m1 : T K) (m2 : T K) .
+  Map.Sorted.Annotated.scale times
+    (fun (t1 : Tuple) .
+      Support.indicator zero one
+        (Map.Sorted.Annotated.sum plus zero
+          (Map.Sorted.Annotated.scale times
+            (fun (t2 : Tuple) .
+              Predicate.indicator zero one
+                (Predicate.Comparison Comparator.EqualTo (Operand.Attribute a) (Operand.Attribute b))
+                (t1 ++ t2)%list)
+            m2)))
+    m1.
+
+(* The left join of [m1] and [m2]: the join of the two on [a] equal to
+ * [b], and besides it each tuple of [m1] that has no partner in [m2], with
+ * its annotation. Such a tuple is kept as it is, without the attributes of
+ * [m2]: an attribute that a tuple does not give is read as [Null], which
+ * is what SQL puts there.
+ * [plus], [zero], [times] and [one] are those of the semiring, [a] and [b]
+ * the attributes compared, [m1] the relation every tuple of which is kept
+ * and [m2] the other. Returns the left join.
+ *)
+(* Database.Relation.left_join *)
+(* [forall {K : Type}, Comparable K -> (K -> K -> K) -> K -> (K -> K -> K) -> K ->
+ *   Attribute -> Attribute -> T K -> T K -> T K]
+ *)
+Definition left_join
+  := fun {K : Type} {C : Comparable K} (plus : K -> K -> K) (zero : K) (times : K -> K -> K)
+      (one : K) (a : Attribute) (b : Attribute) (m1 : T K) (m2 : T K) .
+  Map.Sorted.Annotated.add plus zero
+    (Map.Sorted.Annotated.scale times
+      (Predicate.indicator zero one
+        (Predicate.Comparison Comparator.EqualTo (Operand.Attribute a) (Operand.Attribute b)))
+      (Map.Sorted.Annotated.convolution plus zero times Tuple.compare
+        (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) m1 m2))
+    (Map.Sorted.Annotated.scale times
+      (fun (t1 : Tuple) .
+        Support.complement.indicator zero one
+          (Map.Sorted.Annotated.sum plus zero
+            (Map.Sorted.Annotated.scale times
+              (fun (t2 : Tuple) .
+                Predicate.indicator zero one
+                  (Predicate.Comparison Comparator.EqualTo (Operand.Attribute a) (Operand.Attribute b))
+                  (t1 ++ t2)%list)
+              m2)))
+      m1).
+
+Module semijoin. (* Database.Relation.semijoin *)
+
+(* Coinciding relations give coinciding semijoins. *)
+(* Database.Relation.semijoin.congruence *)
+Theorem congruence
+  : forall {K : Type} {C : Comparable K}
+      {plus : K -> K -> K} {zero : K} {times : K -> K -> K} {one : K}
+      {S : Semi.Ring plus zero times one}
+      (a : Attribute) (b : Attribute) (m1 : T K) (m1' : T K) (m2 : T K) (m2' : T K),
+      Map.Sorted.Annotated.Coincident zero m1 m1' ->
+      Map.Sorted.Annotated.Coincident zero m2 m2' ->
+      Map.Sorted.Annotated.Coincident zero
+        (semijoin plus zero times one a b m1 m2) (semijoin plus zero times one a b m1' m2').
+Proof.
+  intros K C plus zero times one S a b m1 m1' m2 m2' h1 h2.
+  (* Scaling respects coincidence in its function as well as in its map. *)
+  lemma scaled
+    : forall (f : Tuple -> K) (g : Tuple -> K) (n : T K) (n' : T K),
+        (forall (t : Tuple), f t = g t) ->
+        Map.Sorted.Annotated.Coincident &zero n n' ->
+        Map.Sorted.Annotated.Coincident &zero
+          (Map.Sorted.Annotated.scale &times f n) (Map.Sorted.Annotated.scale &times g n').
+  { intros f g n n' hfg hn.
+    simpl Map.Sorted.Annotated.Coincident in |- *.
+    intro k.
+    leibniz
+      (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _ &plus &zero &times &one &S &f &k &n),
+      (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _ &plus &zero &times &one &S &g &k &n')
+      in |- *.
+    leibniz (&hfg &k), (&hn &k) in |- *.
+    quod idem est. }
+  lemma partners
+    : forall (t1 : Tuple),
+        Support.indicator &zero &one
+          (Map.Sorted.Annotated.sum &plus &zero
+            (Map.Sorted.Annotated.scale &times
+              (fun (t2 : Tuple) .
+                Predicate.indicator &zero &one
+                  (Predicate.Comparison Comparator.EqualTo
+                    (Operand.Attribute &a) (Operand.Attribute &b))
+                  (t1 ++ t2)%list)
+              &m2))
+        = Support.indicator &zero &one
+            (Map.Sorted.Annotated.sum &plus &zero
+              (Map.Sorted.Annotated.scale &times
+                (fun (t2 : Tuple) .
+                  Predicate.indicator &zero &one
+                    (Predicate.Comparison Comparator.EqualTo
+                      (Operand.Attribute &a) (Operand.Attribute &b))
+                    (t1 ++ t2)%list)
+                &m2')).
+  { intro t1.
+    ipso
+      (congru (Support.indicator &zero &one),
+        (Map.Sorted.Annotated.sum.congruence _ _
+          (Map.Sorted.Annotated.scaling.congruence _ _ _ &h2))). }
+  ipso (&scaled _ _ _ _ &partners &h1).
+Qed.
+
+End semijoin. (* Database.Relation.semijoin *)
+
+Module left_join. (* Database.Relation.left_join *)
+
+(* Coinciding relations give coinciding left joins. *)
+(* Database.Relation.left_join.congruence *)
+Theorem congruence
+  : forall {K : Type} {C : Comparable K}
+      {plus : K -> K -> K} {zero : K} {times : K -> K -> K} {one : K}
+      {S : Semi.Ring plus zero times one}
+      (a : Attribute) (b : Attribute) (m1 : T K) (m1' : T K) (m2 : T K) (m2' : T K),
+      Map.Sorted.Annotated.Coincident zero m1 m1' ->
+      Map.Sorted.Annotated.Coincident zero m2 m2' ->
+      Map.Sorted.Annotated.Coincident zero
+        (left_join plus zero times one a b m1 m2) (left_join plus zero times one a b m1' m2').
+Proof.
+  intros K C plus zero times one S a b m1 m1' m2 m2' h1 h2.
+  (* Scaling respects coincidence in its function as well as in its map. *)
+  lemma scaled
+    : forall (f : Tuple -> K) (g : Tuple -> K) (n : T K) (n' : T K),
+        (forall (t : Tuple), f t = g t) ->
+        Map.Sorted.Annotated.Coincident &zero n n' ->
+        Map.Sorted.Annotated.Coincident &zero
+          (Map.Sorted.Annotated.scale &times f n) (Map.Sorted.Annotated.scale &times g n').
+  { intros f g n n' hfg hn.
+    simpl Map.Sorted.Annotated.Coincident in |- *.
+    intro k.
+    leibniz
+      (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _ &plus &zero &times &one &S &f &k &n),
+      (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _ &plus &zero &times &one &S &g &k &n')
+      in |- *.
+    leibniz (&hfg &k), (&hn &k) in |- *.
+    quod idem est. }
+  lemma partners
+    : forall (t1 : Tuple),
+        Support.complement.indicator &zero &one
+          (Map.Sorted.Annotated.sum &plus &zero
+            (Map.Sorted.Annotated.scale &times
+              (fun (t2 : Tuple) .
+                Predicate.indicator &zero &one
+                  (Predicate.Comparison Comparator.EqualTo
+                    (Operand.Attribute &a) (Operand.Attribute &b))
+                  (t1 ++ t2)%list)
+              &m2))
+        = Support.complement.indicator &zero &one
+            (Map.Sorted.Annotated.sum &plus &zero
+              (Map.Sorted.Annotated.scale &times
+                (fun (t2 : Tuple) .
+                  Predicate.indicator &zero &one
+                    (Predicate.Comparison Comparator.EqualTo
+                      (Operand.Attribute &a) (Operand.Attribute &b))
+                    (t1 ++ t2)%list)
+                &m2')).
+  { intro t1.
+    ipso
+      (congru (Support.complement.indicator &zero &one),
+        (Map.Sorted.Annotated.sum.congruence _ _
+          (Map.Sorted.Annotated.scaling.congruence _ _ _ &h2))). }
+  ipso
+    (Map.Sorted.Annotated.addition.congruence _ _ _ _
+      (Map.Sorted.Annotated.scaling.congruence _ _ _
+        (Map.Sorted.Annotated.convolution.congruence _ _ _ _ _ &h1 &h2))
+      (&scaled _ _ _ _ &partners &h1)).
+Qed.
+
+End left_join. (* Database.Relation.left_join *)
+
 End Relation. (* Database.Relation *)
 
 (* A database annotated in a semiring [K]: a relation for every name. A

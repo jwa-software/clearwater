@@ -98,6 +98,10 @@ Fixpoint obstructions (s : Signature) (e : Expression) {struct e} : List Obstruc
       obstructions s e'
   | Expression.Distinct e' =>
       obstructions s e'
+  | Expression.SemiJoin _ _ e1 e2 =>
+      (obstructions s e1 ++ obstructions s e2)%list
+  | Expression.LeftJoin _ _ e1 e2 =>
+      (obstructions s e1 ++ obstructions s e2)%list
   end.
 
 (* Factorization through the valid part: an expression in which the check
@@ -140,6 +144,8 @@ Proof.
   | Aggregate ks gs (e' by IH)
   | Project b (e' by IH)
   | Distinct (e' by IH)
+  | SemiJoin a b (e1 by IH1) (e2 by IH2)
+  | LeftJoin a b (e1 by IH1) (e2 by IH2)
   end per Expression.induction.
   - (* A bare scan: its relation has no validity, so the valid part keeps it
      * whole. *)
@@ -159,7 +165,16 @@ Proof.
         ipso (Map.Sorted.Annotated.pushforward.congruence _ _ _ &c).
       * ex &h quodlibet.
   - intro h.
-    match &e' with | r a | p' e'' | a b e1 e2 | ks gs e'' | b e'' | e'' end.
+    match &e' with
+    | r a
+    | p' e''
+    | a b e1 e2
+    | ks gs e''
+    | b e''
+    | e''
+    | a b e1 e2
+    | a b e1 e2
+    end.
     + simpl in &h.
       match (Signature.find &r &s) with | | rel end |- ef.
       * ex &h quodlibet.
@@ -358,6 +373,12 @@ Proof.
     + lemma h' : obstructions &s (Expression.Distinct &e'') = []%list.
       { ipso &h. }
       ipso (Map.Sorted.Annotated.scaling.congruence _ _ _ (&IH &h')).
+    + lemma h' : obstructions &s (Expression.SemiJoin &a &b &e1 &e2) = []%list.
+      { ipso &h. }
+      ipso (Map.Sorted.Annotated.scaling.congruence _ _ _ (&IH &h')).
+    + lemma h' : obstructions &s (Expression.LeftJoin &a &b &e1 &e2) = []%list.
+      { ipso &h. }
+      ipso (Map.Sorted.Annotated.scaling.congruence _ _ _ (&IH &h')).
   - intro h.
     simpl in &h.
     match (obstructions &s &e1) with | | o l end |- h1.
@@ -383,6 +404,20 @@ Proof.
            (@Support.indicator.specification _ &plus &zero &times &one &S &C &zero),
            (Identity.reflexivity &zero)).
     ipso (Map.Sorted.Annotated.mapping.congruence _ _ _ _ _ &z (&IH &h')).
+  - intro h.
+    simpl in &h.
+    match (obstructions &s &e1) with | | o l end |- h1.
+    + simpl in &h.
+      ipso (Database.Relation.semijoin.congruence &a &b _ _ _ _ (&IH1 (refl _)) (&IH2 &h)).
+    + simpl in &h.
+      ex &h quodlibet.
+  - intro h.
+    simpl in &h.
+    match (obstructions &s &e1) with | | o l end |- h1.
+    + simpl in &h.
+      ipso (Database.Relation.left_join.congruence &a &b _ _ _ _ (&IH1 (refl _)) (&IH2 &h)).
+    + simpl in &h.
+      ex &h quodlibet.
 Qed.
 
 (* Noninterference: two databases whose valid parts coincide give coinciding
