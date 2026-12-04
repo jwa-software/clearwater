@@ -77,12 +77,7 @@ Fixpoint obstructions (s : Signature) (e : Expression) {struct e} : List Obstruc
               | Some v =>
                   match List.fold.right
                           (fun (w : Predicate) (all : Bool) .
-                             (List.fold.right
-                                (fun (q : Predicate) (found : Bool) .
-                                   (Predicate.equal_to w q || found)%bool)
-                                false
-                                (Predicate.conjuncts p)
-                              && all)%bool)
+                             (List.test.member w (Predicate.conjuncts p) && all)%bool)
                           true
                           (Predicate.conjuncts (Predicate.set_alias a v)) with
                   | true  => []%list
