@@ -1,0 +1,496 @@
+(* SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ *)
+
+From JW Require Import Core.All.
+From JW Require Import Types.All.
+From JW Require Import Coding.All.
+From Clearwater Require Import Value.
+
+Local Unset Elimination Schemes.
+
+Module Operand. (* Operand *)
+
+(* What stands on either side of a comparison in a predicate: an attribute
+ * of the query, or a constant value written in it.
+ *)
+(* Operand.T *)
+Inductive T : Type :=
+  | Attribute : Attribute.T -> T
+  | Constant  : Value -> T.
+
+Abbreviation Operand := T.
+
+(* Whether two operands are the same as written: both the same attribute,
+ * or both the same constant.
+ * [o] is the first operand and [p] the second. Returns [true] exactly when
+ * the two are the same operand.
+ *)
+(* Operand.equal_to *)
+(* [Operand -> Operand -> Bool] *)
+Definition equal_to := fun (o : Operand) (p : Operand) .
+  match o, p with
+  | Attribute a, Attribute b => Comparable.equal_to a b
+  | Constant  v,  Constant w => Comparable.equal_to v w
+  | _,           _           => false
+  end.
+
+Module equality. (* Operand.equality *)
+
+(* Operand.equality.reflection *)
+Theorem reflection
+  : forall (o : Operand) (p : Operand),
+      equal_to o p = true <-> o = p.
+Proof.
+  intros o p.
+  divide et impera.
+  - intro e.
+    match &o with | Attribute a | Constant v end.
+    + match &p with | Attribute b | Constant w end.
+      * simpl equal_to in &e.
+        leibniz (modus aequans (Comparable.reflection &a &b), &e) in |- *.
+        quod idem est.
+      * simpl equal_to in &e.
+        ex &e quodlibet.
+    + match &p with | Attribute b | Constant w end.
+      * simpl equal_to in &e.
+        ex &e quodlibet.
+      * simpl equal_to in &e.
+        leibniz (modus aequans (Comparable.reflection &v &w), &e) in |- *.
+        quod idem est.
+  - intro e.
+    leibniz <- &e in |- *.
+    match &o with | Attribute a | Constant v end.
+    + simpl equal_to in |- *.
+      ipso (modus aequans (Comparable.reflection &a &a), (Identity.reflexivity &a)).
+    + simpl equal_to in |- *.
+      ipso (modus aequans (Comparable.reflection &v &v), (Identity.reflexivity &v)).
+Qed.
+
+End equality. (* Operand.equality *)
+
+(* Operands can be told apart, by [equal_to]. *)
+Instance Operand_comparable
+  : Comparable Operand :=
+  {| Comparable.equal_to := equal_to
+   ; Comparable.reflection := equality.reflection |}.
+
+End Operand. (* Operand *)
+
+Abbreviation Operand := Operand.T.
+
+#[export] Existing Instance Operand.Operand_comparable.
+
+Module Comparator. (* Comparator *)
+
+(* The six comparisons of SQL, [=], [<>], [<], [<=], [>] and [>=], named as
+ * JW names the tests of an order.
+ *)
+(* Comparator.T *)
+Inductive T : Type :=
+  | EqualTo              : T
+  | NotEqualTo           : T
+  | LessThan             : T
+  | LessThanOrEqualTo    : T
+  | GreaterThan          : T
+  | GreaterThanOrEqualTo : T.
+
+Abbreviation Comparator := T.
+
+(* Whether two comparisons are the same one.
+ * [c] is the first comparison and [d] the second. Returns [true] exactly when
+ * the two are the same comparison.
+ *)
+(* Comparator.equal_to *)
+(* [Comparator -> Comparator -> Bool] *)
+Definition equal_to := fun (c : Comparator) (d : Comparator) .
+  match c, d with
+  | EqualTo,              EqualTo              => true
+  | NotEqualTo,           NotEqualTo           => true
+  | LessThan,             LessThan             => true
+  | LessThanOrEqualTo,    LessThanOrEqualTo    => true
+  | GreaterThan,          GreaterThan          => true
+  | GreaterThanOrEqualTo, GreaterThanOrEqualTo => true
+  | _,                    _                    => false
+  end.
+
+Module equality. (* Comparator.equality *)
+
+(* Comparator.equality.reflection *)
+Theorem reflection
+  : forall (c : Comparator) (d : Comparator),
+      equal_to c d = true <-> c = d.
+Proof.
+  intros c d.
+  divide et impera.
+  - intro e.
+    match &c with | | | | | | end.
+    + match &d with | | | | | | end.
+      * quod idem est.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+    + match &d with | | | | | | end.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * quod idem est.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+    + match &d with | | | | | | end.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * quod idem est.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+    + match &d with | | | | | | end.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * quod idem est.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+    + match &d with | | | | | | end.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * quod idem est.
+      * simpl equal_to in &e. ex &e quodlibet.
+    + match &d with | | | | | | end.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * quod idem est.
+  - intro e.
+    leibniz <- &e in |- *.
+    match &c with | | | | | | end; simpl equal_to in |- *; quod idem est.
+Qed.
+
+End equality. (* Comparator.equality *)
+
+(* Comparisons can be told apart, by [equal_to]. *)
+Instance Comparator_comparable
+  : Comparable Comparator :=
+  {| Comparable.equal_to := equal_to
+   ; Comparable.reflection := equality.reflection |}.
+
+End Comparator. (* Comparator *)
+
+Abbreviation Comparator := Comparator.T.
+
+#[export] Existing Instance Comparator.Comparator_comparable.
+
+Module Predicate. (* Predicate *)
+
+(* A condition on the attributes of a query, as SQL writes it in [WHERE] and
+ * in [ON]. [Comparison c a b] is [a] compared with [b] by [c]; [IsNull a] is
+ * [a IS NULL]; [IsDistinctFrom a b] is [a IS DISTINCT FROM b]; [And], [Or]
+ * and [Not] are the connectives of SQL. An [IN] over a list of constants is
+ * written as an [Or] of [EqualTo] comparisons. The truth value of a predicate
+ * is not given here.
+ *)
+(* Predicate.T *)
+Inductive T : Type :=
+  | Comparison     : Comparator -> Operand -> Operand -> T
+  | IsNull         : Operand -> T
+  | IsDistinctFrom : Operand -> Operand -> T
+  | And            : T -> T -> T
+  | Or             : T -> T -> T
+  | Not            : T -> T.
+
+Abbreviation Predicate := T.
+
+(* The eliminator that [match ... per] takes, written out. [And] and [Or]
+ * have two predicates and [Not] one, so their steps take a hypothesis for
+ * each, stated right after the predicate it is about.
+ *)
+(* Predicate.induction *)
+Definition induction
+  : forall (P : Predicate -> Prop),
+      (forall (c : Comparator) (a : Operand) (b : Operand), P (Comparison c a b)) ->
+      (forall (a : Operand), P (IsNull a)) ->
+      (forall (a : Operand) (b : Operand), P (IsDistinctFrom a b)) ->
+      (forall (p : Predicate), P p -> forall (q : Predicate), P q -> P (And p q)) ->
+      (forall (p : Predicate), P p -> forall (q : Predicate), P q -> P (Or p q)) ->
+      (forall (p : Predicate), P p -> P (Not p)) ->
+      (forall (p : Predicate), P p)
+  := fun (P : Predicate -> Prop)
+      (comparison : forall (c : Comparator) (a : Operand) (b : Operand),
+                      P (Comparison c a b))
+      (nullity : forall (a : Operand), P (IsNull a))
+      (distinction : forall (a : Operand) (b : Operand), P (IsDistinctFrom a b))
+      (conjunction : forall (p : Predicate), P p ->
+                       forall (q : Predicate), P q -> P (And p q))
+      (disjunction : forall (p : Predicate), P p ->
+                       forall (q : Predicate), P q -> P (Or p q))
+      (negation : forall (p : Predicate), P p -> P (Not p)) .
+      fix go (p : Predicate) : P p :=
+        match p with
+        | Comparison c a b   => comparison c a b
+        | IsNull a           => nullity a
+        | IsDistinctFrom a b => distinction a b
+        | And q r            => conjunction q (go q) r (go r)
+        | Or q r             => disjunction q (go q) r (go r)
+        | Not q              => negation q (go q)
+        end.
+
+(* Whether two predicates are the same as written: the same connectives in
+ * the same places, over the same comparisons of the same operands. Two
+ * predicates that differ only in the order of the operands of an [And] are
+ * two predicates.
+ * [p] is the first predicate and [q] the second. Returns [true] exactly when
+ * the two are the same predicate.
+ *)
+(* Predicate.equal_to *)
+(* [Predicate -> Predicate -> Bool] *)
+Fixpoint equal_to (p : Predicate) (q : Predicate) {struct p} : Bool :=
+  match p, q with
+  | Comparison c1 a1 b1, Comparison c2 a2 b2 =>
+      (Comparator.equal_to c1 c2
+       && (Operand.equal_to a1 a2 && Operand.equal_to b1 b2))%bool
+  | IsNull a1, IsNull a2 =>
+      Operand.equal_to a1 a2
+  | IsDistinctFrom a1 b1, IsDistinctFrom a2 b2 =>
+      (Operand.equal_to a1 a2 && Operand.equal_to b1 b2)%bool
+  | And p1 q1, And p2 q2 =>
+      (equal_to p1 p2 && equal_to q1 q2)%bool
+  | Or p1 q1, Or p2 q2 =>
+      (equal_to p1 p2 && equal_to q1 q2)%bool
+  | Not p1, Not p2 =>
+      equal_to p1 p2
+  | _, _ =>
+      false
+  end.
+
+Module equality. (* Predicate.equality *)
+
+(* Predicate.equality.reflection *)
+Theorem reflection
+  : forall (p : Predicate) (q : Predicate),
+      equal_to p q = true <-> p = q.
+Proof.
+  intros p.
+  match &p with
+  | Comparison c1 a1 b1
+  | IsNull a1
+  | IsDistinctFrom a1 b1
+  | And (p1 by IHp) (q1 by IHq)
+  | Or (p1 by IHp) (q1 by IHq)
+  | Not (p1 by IHp)
+  end per Predicate.induction.
+  - intros q.
+    divide et impera.
+    + intro e.
+      match &q with
+      | Comparison c2 a2 b2
+      | IsNull a2
+      | IsDistinctFrom a2 b2
+      | And p2 q2
+      | Or p2 q2
+      | Not p2
+      end.
+      * simpl equal_to in &e.
+        modus aequans (Bool.conjunction.truth.specification _ _), &e |- s.
+        match &s with | ec eab end.
+        modus aequans (Bool.conjunction.truth.specification _ _), &eab |- t.
+        match &t with | ea eb end.
+        leibniz
+          (modus aequans (Comparator.equality.reflection &c1 &c2), &ec),
+          (modus aequans (Operand.equality.reflection &a1 &a2), &ea),
+          (modus aequans (Operand.equality.reflection &b1 &b2), &eb)
+          in |- *.
+        quod idem est.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+    + intro e.
+      leibniz <- &e in |- *.
+      simpl equal_to in |- *.
+      leibniz
+        (modus aequans (Comparator.equality.reflection &c1 &c1), (Identity.reflexivity &c1)),
+        (modus aequans (Operand.equality.reflection &a1 &a1), (Identity.reflexivity &a1)),
+        (modus aequans (Operand.equality.reflection &b1 &b1), (Identity.reflexivity &b1))
+        in |- *.
+      simpl in |- *.
+      quod idem est.
+  - intros q.
+    divide et impera.
+    + intro e.
+      match &q with
+      | Comparison c2 a2 b2
+      | IsNull a2
+      | IsDistinctFrom a2 b2
+      | And p2 q2
+      | Or p2 q2
+      | Not p2
+      end.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e.
+        leibniz (modus aequans (Operand.equality.reflection &a1 &a2), &e) in |- *.
+        quod idem est.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+    + intro e.
+      leibniz <- &e in |- *.
+      simpl equal_to in |- *.
+      ipso (modus aequans (Operand.equality.reflection &a1 &a1), (Identity.reflexivity &a1)).
+  - intros q.
+    divide et impera.
+    + intro e.
+      match &q with
+      | Comparison c2 a2 b2
+      | IsNull a2
+      | IsDistinctFrom a2 b2
+      | And p2 q2
+      | Or p2 q2
+      | Not p2
+      end.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e.
+        modus aequans (Bool.conjunction.truth.specification _ _), &e |- s.
+        match &s with | ea eb end.
+        leibniz
+          (modus aequans (Operand.equality.reflection &a1 &a2), &ea),
+          (modus aequans (Operand.equality.reflection &b1 &b2), &eb)
+          in |- *.
+        quod idem est.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+    + intro e.
+      leibniz <- &e in |- *.
+      simpl equal_to in |- *.
+      leibniz
+        (modus aequans (Operand.equality.reflection &a1 &a1), (Identity.reflexivity &a1)),
+        (modus aequans (Operand.equality.reflection &b1 &b1), (Identity.reflexivity &b1))
+        in |- *.
+      simpl in |- *.
+      quod idem est.
+  - intros q.
+    divide et impera.
+    + intro e.
+      match &q with
+      | Comparison c2 a2 b2
+      | IsNull a2
+      | IsDistinctFrom a2 b2
+      | And p2 q2
+      | Or p2 q2
+      | Not p2
+      end.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e.
+        modus aequans (Bool.conjunction.truth.specification _ _), &e |- s.
+        match &s with | ep eq end.
+        leibniz
+          (modus aequans (&IHp &p2), &ep),
+          (modus aequans (&IHq &q2), &eq)
+          in |- *.
+        quod idem est.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+    + intro e.
+      leibniz <- &e in |- *.
+      simpl in |- *.
+      leibniz
+        (modus aequans (&IHp &p1), (Identity.reflexivity &p1)),
+        (modus aequans (&IHq &q1), (Identity.reflexivity &q1))
+        in |- *.
+      simpl in |- *.
+      quod idem est.
+  - intros q.
+    divide et impera.
+    + intro e.
+      match &q with
+      | Comparison c2 a2 b2
+      | IsNull a2
+      | IsDistinctFrom a2 b2
+      | And p2 q2
+      | Or p2 q2
+      | Not p2
+      end.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e.
+        modus aequans (Bool.conjunction.truth.specification _ _), &e |- s.
+        match &s with | ep eq end.
+        leibniz
+          (modus aequans (&IHp &p2), &ep),
+          (modus aequans (&IHq &q2), &eq)
+          in |- *.
+        quod idem est.
+      * simpl equal_to in &e. ex &e quodlibet.
+    + intro e.
+      leibniz <- &e in |- *.
+      simpl in |- *.
+      leibniz
+        (modus aequans (&IHp &p1), (Identity.reflexivity &p1)),
+        (modus aequans (&IHq &q1), (Identity.reflexivity &q1))
+        in |- *.
+      simpl in |- *.
+      quod idem est.
+  - intros q.
+    divide et impera.
+    + intro e.
+      match &q with
+      | Comparison c2 a2 b2
+      | IsNull a2
+      | IsDistinctFrom a2 b2
+      | And p2 q2
+      | Or p2 q2
+      | Not p2
+      end.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e. ex &e quodlibet.
+      * simpl equal_to in &e.
+        leibniz (modus aequans (&IHp &p2), &e) in |- *.
+        quod idem est.
+    + intro e.
+      leibniz <- &e in |- *.
+      simpl in |- *.
+      ipso (modus aequans (&IHp &p1), (Identity.reflexivity &p1)).
+Qed.
+
+End equality. (* Predicate.equality *)
+
+(* Predicates can be told apart, by [equal_to]. *)
+Instance Predicate_comparable
+  : Comparable Predicate :=
+  {| Comparable.equal_to := equal_to
+   ; Comparable.reflection := equality.reflection |}.
+
+(* The conjuncts of a predicate: the predicates that its [And]s join, left to
+ * right, each of them no [And] itself; a predicate that is no [And] is its
+ * own one conjunct. A check asks whether a predicate is among them.
+ * [p] is the predicate. Returns its conjuncts as a list.
+ *)
+(* Predicate.conjuncts *)
+(* [Predicate -> List Predicate] *)
+Fixpoint conjuncts (p : Predicate) : List Predicate :=
+  match p with
+  | And q r => (conjuncts q ++ conjuncts r)%list
+  | _       => (p :: [])%list
+  end.
+
+End Predicate. (* Predicate *)
+
+Abbreviation Predicate := Predicate.T.
+
+#[export] Existing Instance Predicate.Predicate_comparable.
