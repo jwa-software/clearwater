@@ -13,8 +13,8 @@ homepage: "https://github.com/jwa-software/clearwater"
 bug-reports: "https://github.com/jwa-software/clearwater/issues"
 depends: [
   "dune" {>= "3.21"}
-  "rocq-core" {>= "9.3" & < "9.4"}
-  "rocq-jw" {= "0.4.4"}
+  "rocq-core" {>= "9.3" & < "9.4~"}
+  "rocq-jw" {= "0.15.0"}
   "ocamlformat" {with-dev-setup & = "0.30.0"}
   "odoc" {with-doc}
 ]
