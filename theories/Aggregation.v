@@ -156,9 +156,9 @@ Definition evaluate
   | List.Cons _ _ =>
       Map.Sorted.Annotated.map
         (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity))
-        (Map.Sorted.Annotated.pushforward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+        (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
           (fun (u : Tuple) . (u ++ results (Nat0.Fast.Positive Nat.Fast.Unity) gs ks m u)%list)
-          (Map.Sorted.Annotated.pushforward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+          (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
             (Tuple.project ks) m))
   end.
 
@@ -268,52 +268,20 @@ Proof.
           (forall (t : Tuple), h1 t = h2 t) ->
           Map.Sorted.Annotated.Coincident Nat0.Fast.Zero n1 n2 ->
           Map.Sorted.Annotated.Coincident Nat0.Fast.Zero
-            (Map.Sorted.Annotated.pushforward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare h1 n1)
-            (Map.Sorted.Annotated.pushforward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare h2 n2).
+            (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare h1 n1)
+            (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare h2 n2).
     { intros h1 h2 n1 n2 hh hn.
-      (* Scaling respects coincidence in its function as well as in its
-       * map. *)
-      lemma scaled
-        : forall (f : Tuple -> Nat0.Fast) (g : Tuple -> Nat0.Fast)
-            (n : Database.Relation.T Nat0.Fast) (n' : Database.Relation.T Nat0.Fast),
-            (forall (t : Tuple), f t = g t) ->
-            Map.Sorted.Annotated.Coincident Nat0.Fast.Zero n n' ->
-            Map.Sorted.Annotated.Coincident Nat0.Fast.Zero
-              (Map.Sorted.Annotated.scale Nat0.Fast.mul f n)
-              (Map.Sorted.Annotated.scale Nat0.Fast.mul g n').
-      { intros f g n n' hfg hn'.
-        simpl Map.Sorted.Annotated.Coincident in |- *.
-        intro k.
-        leibniz
-          (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
-            Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
-            &f &k &n),
-          (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
-            Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
-            &g &k &n')
-          in |- *.
-        leibniz (&hfg &k), (&hn' &k) in |- *.
-        quod idem est. }
-      simpl Map.Sorted.Annotated.Coincident in |- *.
-      intro u.
-      leibniz
-        (@Map.Sorted.Annotated.pushforward.specification _ _ _ _ Tuple.compare _ _
-          Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
-          &h1 &n1 &u),
-        (@Map.Sorted.Annotated.pushforward.specification _ _ _ _ Tuple.compare _ _
-          Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
-          &h2 &n2 &u)
-        in |- *.
+      lemma e
+        : forall (t : Tuple),
+            &h1 t = &h2 t \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t &n1 = Nat0.Fast.Zero.
+      { intro t.
+        ipso (disjoin (&hh &t), _). }
       ipso
-        (Map.Sorted.Annotated.sum.congruence _ _
-          (&scaled _ _ _ _
-            (fun (t : Tuple) .
-              congru
-                (fun (y : Tuple) .
-                  Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
-                    (Ordered.equal_to Tuple.compare y &u)),
-                (&hh t))
-            &hn)). }
+        (Map.Sorted.Annotated.coincidence.transitivity Nat0.Fast.Zero _ _ _
+          (@Map.Sorted.Annotated.pushing.forward.extensionality _ _ _ _ _ _ Tuple.compare _ _
+            Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+            &h1 &h2 &n1 &e)
+          (Map.Sorted.Annotated.pushing.forward.congruence _ _ _ &hn)). }
     let proof z
       := (modus aequans
            (@Support.indicator.specification _
@@ -326,7 +294,7 @@ Proof.
           (fun (t : Tuple) .
             congru (fun (r : Tuple) . (t ++ r)%list),
               (&rows &gs (Nat0.Fast.Positive Nat.Fast.Unity) t))
-          (Map.Sorted.Annotated.pushforward.congruence _ _ _ &h))).
+          (Map.Sorted.Annotated.pushing.forward.congruence _ _ _ &h))).
 Qed.
 
 End evaluation. (* Aggregation.evaluation *)

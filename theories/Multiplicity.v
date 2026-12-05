@@ -546,11 +546,11 @@ Proof.
            Tuple.Covered s (h k)
            \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero k m = Nat0.Fast.Zero) ->
         Map.Sorted.Annotated.annotation Nat0.Fast.Zero t
-          (Map.Sorted.Annotated.pushforward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare h m)
+          (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare h m)
         = Nat0.Fast.Zero.
   { intros s h m t hn hk.
     let proof p
-      := (@Map.Sorted.Annotated.pushforward.specification _ _ _ _ Tuple.compare _ _
+      := (@Map.Sorted.Annotated.pushing.forward.specification _ _ _ _ Tuple.compare _ _
            Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
            &h &m &t).
     leibniz &p in |- *.
@@ -590,7 +590,7 @@ Proof.
            \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero k m2 = Nat0.Fast.Zero) ->
         ~ Tuple.Covered (Menge.Sorted.union s1 s2) t ->
         Map.Sorted.Annotated.annotation Nat0.Fast.Zero t
-          (Map.Sorted.Annotated.convolution Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul Tuple.compare
+          (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul Tuple.compare
             (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) m1 m2)
         = Nat0.Fast.Zero.
   { intros s1 s2 m1 m2 t h1 h2 hn.
@@ -617,7 +617,7 @@ Proof.
       : forall (k2 : Tuple),
           Nat0.Fast.mul
             (Map.Sorted.Annotated.annotation Nat0.Fast.Zero &t
-              (Map.Sorted.Annotated.pushforward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+              (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
                 (fun (k1 : Tuple) . (k1 ++ k2)%list) &m1))
             (Map.Sorted.Annotated.annotation Nat0.Fast.Zero k2 &m2) = Nat0.Fast.Zero.
     { intro k2.
@@ -639,7 +639,7 @@ Proof.
       - leibniz &hz2 in |- *.
         match (Nat0.Fast.multiplication.annihilation
                 (Map.Sorted.Annotated.annotation Nat0.Fast.Zero &t
-                  (Map.Sorted.Annotated.pushforward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+                  (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
                     (fun (k1 : Tuple) . (k1 ++ &k2)%list) &m1))) with | _ z end.
         ipso &z. }
     ipso (&vanished _ &m2 &each). }
@@ -774,7 +774,7 @@ Proof.
                           (Nat0.Fast.Positive Nat.Fast.Unity) Aggregation.evaluate &d &e')
                         u)%list)
               \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero u
-                   (Map.Sorted.Annotated.pushforward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+                   (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
                      (Tuple.project (List.Cons &k0 &ks'))
                      (Expression.evaluate Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
                        (Nat0.Fast.Positive Nat.Fast.Unity) Aggregation.evaluate &d &e'))

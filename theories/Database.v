@@ -76,7 +76,7 @@ Definition left_join
     (Map.Sorted.Annotated.scale times
       (Predicate.indicator zero one
         (Predicate.Comparison Comparator.EqualTo (Operand.Attribute a) (Operand.Attribute b)))
-      (Map.Sorted.Annotated.convolution plus zero times Tuple.compare
+      (Map.Sorted.Annotated.convolve plus zero times Tuple.compare
         (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) m1 m2))
     (Map.Sorted.Annotated.scale times
       (fun (t1 : Tuple) .
@@ -106,10 +106,10 @@ Definition Key
   := fun {K : Type} {C : Comparable K} (plus : K -> K -> K) (zero : K) (one : K)
       (b : Menge.Sorted Attribute.compare) (m : T K) .
   Map.Sorted.Annotated.Coincident zero
-    (Map.Sorted.Annotated.pushforward plus zero Tuple.compare
+    (Map.Sorted.Annotated.push.forward plus zero Tuple.compare
       (Tuple.project (Menge.Sorted.convert.into.list b)) m)
     (Map.Sorted.Annotated.map (Support.indicator zero one)
-      (Map.Sorted.Annotated.pushforward plus zero Tuple.compare
+      (Map.Sorted.Annotated.push.forward plus zero Tuple.compare
         (Tuple.project (Menge.Sorted.convert.into.list b)) m)).
 
 Module semijoin. (* Database.Relation.semijoin *)
@@ -135,14 +135,16 @@ Proof.
         Map.Sorted.Annotated.Coincident &zero
           (Map.Sorted.Annotated.scale &times f n) (Map.Sorted.Annotated.scale &times g n').
   { intros f g n n' hfg hn.
-    simpl Map.Sorted.Annotated.Coincident in |- *.
-    intro k.
-    leibniz
-      (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _ &plus &zero &times &one &S &f &k &n),
-      (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _ &plus &zero &times &one &S &g &k &n')
-      in |- *.
-    leibniz (&hfg &k), (&hn &k) in |- *.
-    quod idem est. }
+    lemma e
+      : forall (t : Tuple), &f t = &g t \/ Map.Sorted.Annotated.annotation &zero t &n = &zero.
+    { intro t.
+      ipso (disjoin (&hfg &t), _). }
+    ipso
+      (Map.Sorted.Annotated.coincidence.transitivity &zero _ _ _
+        (@Map.Sorted.Annotated.scaling.extensionality _ _ _ _ _ &plus &zero &times &one &S
+          &f &g &n &e)
+        (@Map.Sorted.Annotated.scaling.congruence _ _ _ _ _ &plus &zero &times &one &S
+          &g &n &n' &hn)). }
   lemma partners
     : forall (t1 : Tuple),
         Support.indicator &zero &one
@@ -196,14 +198,16 @@ Proof.
         Map.Sorted.Annotated.Coincident &zero
           (Map.Sorted.Annotated.scale &times f n) (Map.Sorted.Annotated.scale &times g n').
   { intros f g n n' hfg hn.
-    simpl Map.Sorted.Annotated.Coincident in |- *.
-    intro k.
-    leibniz
-      (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _ &plus &zero &times &one &S &f &k &n),
-      (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _ &plus &zero &times &one &S &g &k &n')
-      in |- *.
-    leibniz (&hfg &k), (&hn &k) in |- *.
-    quod idem est. }
+    lemma e
+      : forall (t : Tuple), &f t = &g t \/ Map.Sorted.Annotated.annotation &zero t &n = &zero.
+    { intro t.
+      ipso (disjoin (&hfg &t), _). }
+    ipso
+      (Map.Sorted.Annotated.coincidence.transitivity &zero _ _ _
+        (@Map.Sorted.Annotated.scaling.extensionality _ _ _ _ _ &plus &zero &times &one &S
+          &f &g &n &e)
+        (@Map.Sorted.Annotated.scaling.congruence _ _ _ _ _ &plus &zero &times &one &S
+          &g &n &n' &hn)). }
   lemma partners
     : forall (t1 : Tuple),
         Support.complement.indicator &zero &one

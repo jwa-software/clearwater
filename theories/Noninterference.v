@@ -163,7 +163,7 @@ Proof.
           simpl in |- *.
           leibniz &ev in |- *.
           ipso (Map.Sorted.Annotated.coincidence.reflexivity _ _). }
-        ipso (Map.Sorted.Annotated.pushforward.congruence _ _ _ &c).
+        ipso (Map.Sorted.Annotated.pushing.forward.congruence _ _ _ &c).
       * ex &h quodlibet.
   - intro h.
     match &e' with
@@ -190,7 +190,7 @@ Proof.
              ipso (Map.Sorted.Annotated.coincidence.reflexivity _ _). }
            ipso
              (Map.Sorted.Annotated.scaling.congruence _ _ _
-               (Map.Sorted.Annotated.pushforward.congruence _ _ _ &c)).
+               (Map.Sorted.Annotated.pushing.forward.congruence _ _ _ &c)).
         -- match
              (List.fold.right
                (fun (w : Predicate) (all : Bool) .
@@ -253,10 +253,10 @@ Proof.
                   := (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
                        &plus &zero &times &one &S
                        (Predicate.indicator &zero &one &p) &u
-                       (Map.Sorted.Annotated.pushforward &plus &zero Tuple.compare
+                       (Map.Sorted.Annotated.push.forward &plus &zero Tuple.compare
                          (Tuple.set_alias &a) (&d' &r))).
                 let proof e2
-                  := (@Map.Sorted.Annotated.pushforward.specification _ _ _ _ Tuple.compare _ _
+                  := (@Map.Sorted.Annotated.pushing.forward.specification _ _ _ _ Tuple.compare _ _
                        &plus &zero &times &one &S
                        (Tuple.set_alias &a) (&d' &r) &u).
                 leibniz &e2 in &e1.
@@ -396,7 +396,7 @@ Proof.
   - intro h.
     lemma h' : obstructions &s &e' = []%list.
     { ipso &h. }
-    ipso (Map.Sorted.Annotated.pushforward.congruence _ _ _ (&IH &h')).
+    ipso (Map.Sorted.Annotated.pushing.forward.congruence _ _ _ (&IH &h')).
   - intro h.
     lemma h' : obstructions &s &e' = []%list.
     { ipso &h. }
