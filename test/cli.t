@@ -23,7 +23,7 @@ The query is rejected for both; each reason names where it lies.
 
   $ clearwater check --signature signature.json --grain c.id "SELECT COUNT(*) FROM patient p JOIN condition c ON c.patient_id = p.id JOIN condition_coding cc ON cc.condition_id = c.id WHERE cc.code IN ('E11', '44054006')"
   rejected
-    condition as c: WHERE does not include its validity, written on c
+    condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead
     cc.condition_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once
   [1]
 
@@ -63,11 +63,36 @@ lies inside it either.
     the grain and the columns of GROUP BY hold no key of the rows counted, so a row of the grain can be counted more than once
   [1]
 
+Written with EXISTS, the count of patients with type 2 diabetes counts each
+patient once, however many conditions and codes match, and the scan of
+condition is guarded inside the subquery. It is accepted with the grain p.id.
+
+  $ clearwater check --signature signature.json --grain p.id "SELECT COUNT(*) FROM patient p WHERE EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = p.id AND c.verification_status IS DISTINCT FROM 'refuted' AND cc.code IN ('E11', '44054006'))"
+  accepted
+
+COUNT(DISTINCT ...) counts each patient once as well.
+
+  $ clearwater check --signature signature.json --grain c.patient_id "SELECT COUNT(DISTINCT c.patient_id) FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.verification_status IS DISTINCT FROM 'refuted' AND cc.code IN ('E11', '44054006')"
+  accepted
+
+On the right side of a LEFT JOIN the validity belongs in its ON, where it
+decides which conditions a patient is joined with. In WHERE it removes rows
+after the join: a patient whose conditions are all refuted disappears, so
+the result depends on refuted records.
+
+  $ clearwater check --signature signature.json --grain p.id "SELECT p.id, MAX(c.id) FROM patient p LEFT JOIN condition c ON c.patient_id = p.id AND c.verification_status IS DISTINCT FROM 'refuted' GROUP BY p.id"
+  accepted
+
+  $ clearwater check --signature signature.json --grain p.id "SELECT p.id, MAX(c.id) FROM patient p LEFT JOIN condition c ON c.patient_id = p.id WHERE c.verification_status IS DISTINCT FROM 'refuted' GROUP BY p.id"
+  rejected
+    condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead
+  [1]
+
 A query outside the fragment is rejected with the reason and where it lies.
 
-  $ clearwater check --signature signature.json --grain c.id "SELECT COUNT(*) FROM patient p LEFT JOIN condition c ON c.patient_id = p.id"
+  $ clearwater check --signature signature.json --grain c.id "SELECT COUNT(*) FROM patient p RIGHT JOIN condition c ON c.patient_id = p.id"
   rejected
-    only an inner JOIN is taken (at byte 21)
+    only an inner JOIN and a LEFT JOIN are taken (at byte 21)
   [1]
 
 A grain not of the form ALIAS.COLUMN, and a call without a signature or a

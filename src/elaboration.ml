@@ -121,7 +121,8 @@ let operand json =
 (* A predicate: comparisons, [IN] over a list of constants, [IS NULL],
    [IS DISTINCT FROM] and their negations, and [AND], [OR], [NOT]. An [IN]
    becomes the [OR] of its equalities, the last one innermost; [NOT IN] is
-   not taken.
+   not taken. [EXISTS] and [IN] over a subquery are no predicate: [select]
+   takes them as conjuncts of [WHERE], and anywhere else they are rejected.
    [json] is the node. Returns the predicate. *)
 let rec predicate json =
   match json with
@@ -181,6 +182,11 @@ let rec predicate json =
             (operand (member "lexpr" body), operand (member "rexpr" body)))
      | kind, _ ->
        reject ?location ("the expression " ^ kind ^ " " ^ name ^ " is not taken"))
+  | `Assoc [ ("SubLink", body) ] ->
+    reject
+      ?location:(location_in body)
+      "EXISTS and IN over a subquery are taken only as a condition of WHERE joined by \
+       AND, not under NOT or OR, in ON, or inside a subquery"
   | `Assoc [ (kind, body) ] ->
     reject ?location:(location_in body) ("a condition may not be a " ^ kind)
   | _ -> reject "a condition of an unknown form"
@@ -217,15 +223,74 @@ let conjunction ps =
   | [] -> invalid_arg "conjunction: no predicate"
 ;;
 
-(* An item of [FROM]: a relation under a table alias, or an inner join of
-   two items on one equality of an attribute of each side. Every other
-   conjunct of an [ON] must speak of one alias only; it is returned, to be
-   put on the scan of that alias. A relation written without an alias takes
-   its name as its table alias. An alias bound twice is rejected: PostgreSQL
-   would refuse the query when it runs it, and the filters of the two scans
-   could not be told apart.
+(* The table aliases of the scans of an expression.
+   [e] is the expression. Returns the aliases, left to right. *)
+let rec scan_aliases e =
+  match e with
+  | Expression.Scan (_, alias) -> [ alias ]
+  | Expression.Filter (_, e')
+  | Expression.Aggregate (_, _, e')
+  | Expression.Project (_, e')
+  | Expression.Distinct e' -> scan_aliases e'
+  | Expression.Join (_, _, e1, e2)
+  | Expression.LeftJoin (_, _, e1, e2)
+  | Expression.SemiJoin (_, _, e1, e2) -> scan_aliases e1 @ scan_aliases e2
+;;
+
+(* Each conjunct put as far down as SQL allows. A conjunct goes on the scan
+   of the alias it speaks of, as one filter directly above the scan, the
+   conjuncts in the order given; below an inner join it may go to either
+   side. A conjunct that speaks of the right side of a left join stays
+   directly above that join: below it, it would only take partners away,
+   and a tuple of the left side left without one would be kept with [NULL]
+   instead of being removed. A conjunct is not moved
+   below a projection, which may drop the attribute it speaks of, nor below
+   [Distinct] or a semijoin; FROM never elaborates into either, so that case
+   is rejected rather than guessed.
+   [conjuncts] are the conjuncts, each speaking of one alias, and [e] is the
+   expression. Returns [e] with the filters in place. *)
+let rec place_filters conjuncts e =
+  match e with
+  | Expression.Scan (_, alias) ->
+    (match Stdlib.List.filter (fun p -> aliases p = [ alias ]) conjuncts with
+     | [] -> e
+     | ps -> Expression.Filter (conjunction ps, e))
+  | Expression.Join (a, b, e1, e2) ->
+    Expression.Join (a, b, place_filters conjuncts e1, place_filters conjuncts e2)
+  | Expression.LeftJoin (a, b, e1, e2) ->
+    let right = scan_aliases e2 in
+    let above, below =
+      Stdlib.List.partition
+        (fun p -> Stdlib.List.for_all (fun x -> Stdlib.List.mem x right) (aliases p))
+        conjuncts
+    in
+    let joined = Expression.LeftJoin (a, b, place_filters below e1, e2) in
+    (match above with
+     | [] -> joined
+     | ps -> Expression.Filter (conjunction ps, joined))
+  | Expression.Filter (p, e') -> Expression.Filter (p, place_filters conjuncts e')
+  | Expression.Aggregate (ks, gs, e') ->
+    Expression.Aggregate (ks, gs, place_filters conjuncts e')
+  | Expression.Project _ | Expression.Distinct _ | Expression.SemiJoin _ ->
+    reject "a projection, DISTINCT or EXISTS inside FROM is not taken"
+;;
+
+(* An item of [FROM]: a relation under a table alias, or an inner or left
+   join of two items on one equality of an attribute of each side. Every
+   other conjunct of an [ON] must speak of one alias only. For an inner join
+   it is returned, to be put on the scan of that alias with the conjuncts of
+   [WHERE]. For a left join it must speak of the right side, and it is put
+   there at once, with the conjuncts of the [ON]s inside that side: it
+   decides which tuples of the right side are partners, and a conjunct of
+   [WHERE] on that side, which removes rows of the result, must not be put
+   with it. A conjunct of a left join's [ON] on its left side removes no
+   tuple of the left side, which no operator expresses, so it is rejected.
+   A relation written without an alias takes its name as its table alias.
+   An alias bound twice is rejected: PostgreSQL would refuse the query when
+   it runs it, and the filters of the two scans could not be told apart.
    [json] is the node. Returns the expression, the aliases of its scans, and
-   the conjuncts of its [ON]s that are not join keys. *)
+   the conjuncts of the [ON]s of its inner joins that are not join keys and
+   are not inside the right side of a left join. *)
 let rec from_item json =
   match json with
   | `Assoc [ ("RangeVar", body) ] ->
@@ -245,8 +310,12 @@ let rec from_item json =
       | `Assoc [ (_, b) ] -> location_in b
       | _ -> None
     in
-    if member "jointype" body |> to_string <> "JOIN_INNER"
-    then reject ?location "only an inner JOIN is taken";
+    let left_join =
+      match member "jointype" body |> to_string with
+      | "JOIN_INNER" -> false
+      | "JOIN_LEFT" -> true
+      | _ -> reject ?location "only an inner JOIN and a LEFT JOIN are taken"
+    in
     if member "isNatural" body <> `Null || member "usingClause" body <> `Null
     then reject ?location "a JOIN is written with ON";
     let left, left_aliases, left_rest = from_item (member "larg" body) in
@@ -290,53 +359,177 @@ let rec from_item json =
              ?location
              "a condition of an ON must speak of one relation, or be its key")
       rest;
-    ( Expression.Join (a, b, left, right)
-    , left_aliases @ right_aliases
-    , left_rest @ right_rest @ rest )
+    if left_join
+    then (
+      Stdlib.List.iter
+        (fun p ->
+           match aliases p with
+           | [ x ] when Stdlib.List.mem x right_side -> ()
+           | _ ->
+             reject
+               ?location
+               "a condition of the ON of a LEFT JOIN must speak of its right side, or be \
+                its key")
+        rest;
+      ( Expression.LeftJoin (a, b, left, place_filters (right_rest @ rest) right)
+      , left_aliases @ right_aliases
+      , left_rest ))
+    else
+      ( Expression.Join (a, b, left, right)
+      , left_aliases @ right_aliases
+      , left_rest @ right_rest @ rest )
   | `Assoc [ (kind, body) ] ->
     reject ?location:(location_in body) ("FROM may not hold a " ^ kind)
   | _ -> reject "FROM of an unknown form"
 ;;
 
-(* Each conjunct put on the scan of the alias it speaks of, as one filter
-   directly above the scan, the conjuncts in the order given. All joins of
-   the fragment are inner, so a conjunct of [WHERE] may go down to its scan.
-   A conjunct is not moved below a projection, which may drop the attribute
-   it speaks of, nor below [Distinct], a semijoin or a left join, where a
-   condition on the right side changes which tuples of the left have a
-   partner; FROM never elaborates into any of them, so that case is
-   rejected rather than guessed.
-   [groups] pairs aliases with their conjuncts and [e] is the expression.
-   Returns [e] with the filters in place. *)
-let rec place_filters groups e =
-  match e with
-  | Expression.Scan (_, alias) ->
-    (match Stdlib.List.assoc_opt alias groups with
-     | Some (_ :: _ as ps) -> Expression.Filter (conjunction ps, e)
-     | _ -> e)
-  | Expression.Join (a, b, e1, e2) ->
-    Expression.Join (a, b, place_filters groups e1, place_filters groups e2)
-  | Expression.Filter (p, e') -> Expression.Filter (p, place_filters groups e')
-  | Expression.Aggregate (ks, gs, e') ->
-    Expression.Aggregate (ks, gs, place_filters groups e')
-  | Expression.Project _
-  | Expression.Distinct _
-  | Expression.SemiJoin _
-  | Expression.LeftJoin _ ->
-    reject "a projection, DISTINCT, EXISTS or LEFT JOIN inside FROM is not taken"
+(* The subquery of an [EXISTS] or of an [IN], as the right side of a
+   semijoin. Its [SELECT] has one item in [FROM], an optional [WHERE], and no
+   other clause. The [WHERE] of an [EXISTS] holds exactly one equality of a
+   column of the subquery with a column of the query: the condition of the
+   semijoin. An [IN] gives that equality itself, between its column and the
+   one column that the subquery selects, and its subquery may not speak of
+   the query. Every other conjunct speaks of one alias of the subquery and is
+   put on its scan. The [SELECT] of an [EXISTS] holds constants or columns,
+   whose values do not matter; an aggregate there would give a row even with
+   no partner, so it is rejected. An alias bound both in the query and in
+   the subquery is rejected: SQL reads it as the inner one, and the filters
+   of the two could not be told apart.
+   [outer] is the aliases that the [FROM] of the query binds and [body] the
+   body of the [SubLink]. Returns the expression of the subquery, and the
+   attribute of the query and the attribute of the subquery that the
+   semijoin compares. *)
+let subquery outer body =
+  let location = location_in body in
+  let statement =
+    match member "subselect" body with
+    | `Assoc [ ("SelectStmt", s) ] -> s
+    | _ -> reject ?location "a subquery of an unknown form"
+  in
+  if member "op" statement <> `String "SETOP_NONE"
+  then reject ?location "UNION, INTERSECT and EXCEPT are not taken";
+  let known = [ "targetList"; "fromClause"; "whereClause"; "op"; "limitOption" ] in
+  Stdlib.List.iter
+    (fun (k, _) ->
+       if not (Stdlib.List.mem k known)
+       then reject ?location ("the clause " ^ k ^ " is not taken in a subquery"))
+    (to_assoc statement);
+  if member "limitOption" statement <> `String "LIMIT_OPTION_DEFAULT"
+  then reject ?location "LIMIT is not taken";
+  let inner, inner_aliases, on_rest =
+    match member "fromClause" statement with
+    | `List [ item ] -> from_item item
+    | _ -> reject ?location "FROM of a subquery must hold one item; join with JOIN ... ON"
+  in
+  Stdlib.List.iter
+    (fun a ->
+       if Stdlib.List.mem a outer
+       then
+         reject
+           ?location
+           ("the alias " ^ a ^ " is bound both in the query and in a subquery"))
+    inner_aliases;
+  let outer_side = Stdlib.List.map ascii_string outer in
+  let inner_side = Stdlib.List.map ascii_string inner_aliases in
+  let conjuncts =
+    match member "whereClause" statement with
+    | `Null -> []
+    | w -> Predicate.conjuncts (predicate w)
+  in
+  let links, rest =
+    Stdlib.List.partition
+      (fun p ->
+         match p with
+         | Predicate.Comparison
+             (Comparator.EqualTo, Operand.Attribute (x, _), Operand.Attribute (y, _)) ->
+           (Stdlib.List.mem x outer_side && Stdlib.List.mem y inner_side)
+           || (Stdlib.List.mem y outer_side && Stdlib.List.mem x inner_side)
+         | _ -> false)
+      conjuncts
+  in
+  Stdlib.List.iter
+    (fun p ->
+       match aliases p with
+       | [ x ] when Stdlib.List.mem x inner_side -> ()
+       | _ ->
+         reject
+           ?location
+           "a condition of a subquery must speak of one relation of the subquery, or be \
+            the one equality that links it to the query")
+    rest;
+  let targets =
+    Stdlib.List.map
+      (fun t ->
+         match t with
+         | `Assoc [ ("ResTarget", tb) ] -> member "val" tb
+         | _ -> reject ?location "SELECT of an unknown form")
+      (member "targetList" statement |> to_list)
+  in
+  let a, b =
+    match member "subLinkType" body |> to_string with
+    | "EXISTS_SUBLINK" ->
+      Stdlib.List.iter
+        (fun v ->
+           match v with
+           | `Assoc [ ("A_Const", _) ] | `Assoc [ ("ColumnRef", _) ] -> ()
+           | _ ->
+             reject ?location "the SELECT of EXISTS may hold constants and columns only")
+        targets;
+      (match links with
+       | [ Predicate.Comparison (_, Operand.Attribute x, Operand.Attribute y) ] ->
+         if Stdlib.List.mem (fst x) outer_side then x, y else y, x
+       | [] ->
+         reject
+           ?location
+           "EXISTS needs one equality of a column of the subquery with a column of the \
+            query"
+       | _ ->
+         reject ?location "EXISTS on more than one equality with the query is not taken")
+    | "ANY_SUBLINK" ->
+      (match member "operName" body with
+       | `Null -> ()
+       | `List [ `Assoc [ ("String", s) ] ] when member "str" s = `String "=" -> ()
+       | _ -> reject ?location "only IN and = ANY over a subquery are taken");
+      if links <> []
+      then reject ?location "the subquery of an IN may not speak of the query";
+      let x =
+        match member "testexpr" body with
+        | `Assoc [ ("ColumnRef", cb) ] -> attribute cb
+        | _ -> reject ?location "IN over a subquery is taken for one column"
+      in
+      if not (Stdlib.List.mem (fst x) outer_side)
+      then reject ?location "a column names an alias that FROM does not bind";
+      let y =
+        match targets with
+        | [ `Assoc [ ("ColumnRef", cb) ] ] -> attribute cb
+        | _ -> reject ?location "the subquery of an IN must select one column"
+      in
+      if not (Stdlib.List.mem (fst y) inner_side)
+      then reject ?location "the subquery of an IN must select a column of its own FROM";
+      x, y
+    | kind -> reject ?location ("a subquery of the kind " ^ kind ^ " is not taken")
+  in
+  place_filters (on_rest @ rest) inner, a, b
 ;;
 
-(* An item of [SELECT] that aggregates: [COUNT] over all rows, or [SUM],
-   [AVG], [MIN], [MAX] of a column; [None] for a column, which must then be
-   among the columns of [GROUP BY]. [COUNT] of a column, and an aggregate
-   with [DISTINCT], a [FILTER] or a window, are not taken.
-   [json] is the value of the [ResTarget]. Returns the aggregator, or [None]
-   with the attribute. *)
-let aggregator json =
+(* An item of [SELECT]. [Aggregator] is [COUNT] over all rows, or [SUM],
+   [AVG], [MIN], [MAX] of a column; [DistinctCount] is [COUNT(DISTINCT ...)]
+   of a column; [Column] is a column, which must then be among the columns
+   of [GROUP BY]. *)
+type select_item =
+  | Aggregator of Aggregator.coq_T
+  | DistinctCount of (Ascii.String.coq_T * Ascii.String.coq_T)
+  | Column of (Ascii.String.coq_T * Ascii.String.coq_T)
+
+(* An item of [SELECT], read from the tree. [COUNT] of a column, an
+   aggregate other than [COUNT] with [DISTINCT], and an aggregate with a
+   [FILTER] or a window, are not taken.
+   [json] is the value of the [ResTarget]. Returns the item. *)
+let read_select_item json =
   match json with
   | `Assoc [ ("FuncCall", body) ] ->
     let location = location_in body in
-    let known = [ "funcname"; "args"; "agg_star"; "location" ] in
+    let known = [ "funcname"; "args"; "agg_star"; "agg_distinct"; "location" ] in
     Stdlib.List.iter
       (fun (k, _) ->
          if not (Stdlib.List.mem k known)
@@ -352,14 +545,17 @@ let aggregator json =
       | `List [ `Assoc [ ("ColumnRef", c) ] ] -> attribute c
       | _ -> reject ?location (name ^ " takes one column")
     in
-    (match name, member "agg_star" body with
-     | "count", `Bool true -> Some Aggregator.Count, None
-     | "sum", `Null -> Some (Aggregator.Sum (column ())), None
-     | "avg", `Null -> Some (Aggregator.Average (column ())), None
-     | "min", `Null -> Some (Aggregator.Minimum (column ())), None
-     | "max", `Null -> Some (Aggregator.Maximum (column ())), None
+    (match name, member "agg_star" body, member "agg_distinct" body with
+     | "count", `Bool true, `Null -> Aggregator Aggregator.Count
+     | "count", `Null, `Bool true -> DistinctCount (column ())
+     | "sum", `Null, `Null -> Aggregator (Aggregator.Sum (column ()))
+     | "avg", `Null, `Null -> Aggregator (Aggregator.Average (column ()))
+     | "min", `Null, `Null -> Aggregator (Aggregator.Minimum (column ()))
+     | "max", `Null, `Null -> Aggregator (Aggregator.Maximum (column ()))
+     | _, _, `Bool true ->
+       reject ?location ("the aggregate " ^ name ^ " with DISTINCT is not taken")
      | _ -> reject ?location ("the aggregate " ^ name ^ " is not taken"))
-  | `Assoc [ ("ColumnRef", body) ] -> None, Some (attribute body)
+  | `Assoc [ ("ColumnRef", body) ] -> Column (attribute body)
   | `Assoc [ (kind, body) ] ->
     reject
       ?location:(location_in body)
@@ -369,7 +565,16 @@ let aggregator json =
 
 (* A [SELECT] statement: one item in [FROM], an optional [WHERE] and
    [GROUP BY], and in [SELECT] at least one aggregate, and otherwise columns
-   of [GROUP BY]. Every other clause is rejected.
+   of [GROUP BY]. Every other clause is rejected. An [EXISTS] or an [IN] over
+   a subquery that is a conjunct of [WHERE] puts a semijoin above the body,
+   the first one innermost. Only the conjuncts that the parser gives as the
+   arguments of one [AND] are looked at for them; one inside parentheses
+   further down is rejected by [predicate].
+   [COUNT(DISTINCT x)] is taken as the one aggregate of a query with no
+   [GROUP BY]: it counts the tuples of the body projected on [x] with [x]
+   not [NULL], each once. With [GROUP BY], a group whose every [x] is [NULL]
+   has the count 0 in SQL, and no operator keeps such a group once those
+   tuples are removed, so that case is rejected.
    [body] is the body of the [SelectStmt]. Returns the [Aggregate]
    expression. *)
 let select body =
@@ -397,10 +602,23 @@ let select body =
     if not (Stdlib.List.mem a bound)
     then reject ?location "a column names an alias that FROM does not bind"
   in
-  let where =
+  let where_items =
     match member "whereClause" body with
     | `Null -> []
-    | w -> Predicate.conjuncts (predicate w)
+    | `Assoc [ ("BoolExpr", b) ] when member "boolop" b = `String "AND_EXPR" ->
+      member "args" b |> to_list
+    | w -> [ w ]
+  in
+  let sublinks, others =
+    Stdlib.List.partition
+      (fun w ->
+         match w with
+         | `Assoc [ ("SubLink", _) ] -> true
+         | _ -> false)
+      where_items
+  in
+  let where =
+    Stdlib.List.concat_map (fun w -> Predicate.conjuncts (predicate w)) others
   in
   Stdlib.List.iter
     (fun p ->
@@ -408,11 +626,19 @@ let select body =
        | [ a ] -> known_alias None a
        | _ -> reject "a condition of WHERE must speak of one relation")
     where;
-  let conjuncts = on_rest @ where in
-  let groups =
+  let subqueries =
     Stdlib.List.map
-      (fun a -> a, Stdlib.List.filter (fun p -> aliases p = [ a ]) conjuncts)
-      bound
+      (fun w ->
+         match w with
+         | `Assoc [ ("SubLink", sb) ] -> subquery from_aliases sb
+         | _ -> reject "a subquery of an unknown form")
+      sublinks
+  in
+  let filtered =
+    Stdlib.List.fold_left
+      (fun e (sub, a, b) -> Expression.SemiJoin (a, b, e, sub))
+      (place_filters (on_rest @ where) from)
+      subqueries
   in
   let keys =
     match member "groupClause" body with
@@ -432,30 +658,54 @@ let select body =
     Stdlib.List.map
       (fun t ->
          match t with
-         | `Assoc [ ("ResTarget", tb) ] -> aggregator (member "val" tb)
+         | `Assoc [ ("ResTarget", tb) ] -> read_select_item (member "val" tb)
          | _ -> reject "SELECT of an unknown form")
       (member "targetList" body |> to_list)
   in
+  Stdlib.List.iter
+    (fun item ->
+       match item with
+       | Column k ->
+         if not (Stdlib.List.mem k keys)
+         then reject "a column of SELECT must be in GROUP BY"
+       | Aggregator
+           ( Aggregator.Sum k
+           | Aggregator.Average k
+           | Aggregator.Minimum k
+           | Aggregator.Maximum k )
+       | DistinctCount k -> known_alias None (fst k)
+       | Aggregator Aggregator.Count -> ())
+    items;
   let aggregators =
     Stdlib.List.filter_map
-      (fun (g, c) ->
-         (match c with
-          | Some k ->
-            if not (Stdlib.List.mem k keys)
-            then reject "a column of SELECT must be in GROUP BY"
-          | None -> ());
-         (match g with
-          | Some
-              ( Aggregator.Sum k
-              | Aggregator.Average k
-              | Aggregator.Minimum k
-              | Aggregator.Maximum k ) -> known_alias None (fst k)
-          | _ -> ());
-         g)
+      (fun item ->
+         match item with
+         | Aggregator g -> Some g
+         | _ -> None)
       items
   in
-  if aggregators = [] then reject "a query must aggregate: COUNT, SUM, AVG, MIN or MAX";
-  Expression.Aggregate (keys, aggregators, place_filters groups from)
+  let distinct_counts =
+    Stdlib.List.filter_map
+      (fun item ->
+         match item with
+         | DistinctCount x -> Some x
+         | _ -> None)
+      items
+  in
+  match aggregators, distinct_counts, keys with
+  | [], [], _ -> reject "a query must aggregate: COUNT, SUM, AVG, MIN or MAX"
+  | _, [], _ -> Expression.Aggregate (keys, aggregators, filtered)
+  | [], [ x ], [] ->
+    Expression.Aggregate
+      ( []
+      , [ Aggregator.Count ]
+      , Expression.Distinct
+          (Expression.Project
+             ( [ x ]
+             , Expression.Filter
+                 (Predicate.Not (Predicate.IsNull (Operand.Attribute x)), filtered) )) )
+  | [], [ _ ], _ :: _ -> reject "COUNT(DISTINCT ...) is not taken with GROUP BY"
+  | _ -> reject "COUNT(DISTINCT ...) is taken only as the one aggregate of a query"
 ;;
 
 (* The expression that a query of SQL elaborates into.
