@@ -186,16 +186,34 @@ let () =
          c.verification_status IS DISTINCT FROM 'refuted'"
       , Expression.Aggregate
           ( []
-          , [ Aggregator.Count ]
+          , [ Aggregator.CountOf (attribute "c" "patient_id") ]
           , Expression.Distinct
               (Expression.Project
                  ( [ attribute "c" "patient_id" ]
                  , Expression.Filter
-                     ( Predicate.Not (Predicate.IsNull (column "c" "patient_id"))
-                     , Expression.Filter
-                         ( Predicate.IsDistinctFrom
-                             (column "c" "verification_status", text "refuted")
-                         , scan "condition" "c" ) ) )) ) )
+                     ( Predicate.IsDistinctFrom
+                         (column "c" "verification_status", text "refuted")
+                     , scan "condition" "c" ) )) ) )
+    ; ( "a COUNT with DISTINCT and GROUP BY"
+      , "SELECT c.code, COUNT(DISTINCT c.patient_id) FROM condition c GROUP BY c.code"
+      , Expression.Aggregate
+          ( [ attribute "c" "code" ]
+          , [ Aggregator.CountOf (attribute "c" "patient_id") ]
+          , Expression.Distinct
+              (Expression.Project
+                 ( [ attribute "c" "code"; attribute "c" "patient_id" ]
+                 , scan "condition" "c" )) ) )
+    ; ( "a COUNT of a column over a LEFT JOIN"
+      , "SELECT p.id, COUNT(c.id) FROM patient p LEFT JOIN condition c ON c.patient_id = \
+         p.id GROUP BY p.id"
+      , Expression.Aggregate
+          ( [ attribute "p" "id" ]
+          , [ Aggregator.CountOf (attribute "c" "id") ]
+          , Expression.LeftJoin
+              ( attribute "p" "id"
+              , attribute "c" "patient_id"
+              , scan "patient" "p"
+              , scan "condition" "c" ) ) )
     ]
   in
   let rejected =
@@ -241,9 +259,6 @@ let () =
       , "SELECT COUNT(*) FROM patient p WHERE p.id IN (SELECT c.patient_id FROM \
          condition c GROUP BY c.patient_id)"
       , "not taken in a subquery" )
-    ; ( "a COUNT with DISTINCT and GROUP BY"
-      , "SELECT c.code, COUNT(DISTINCT c.patient_id) FROM condition c GROUP BY c.code"
-      , "not taken with GROUP BY" )
     ; ( "a COUNT with DISTINCT beside another aggregate"
       , "SELECT COUNT(DISTINCT p.id), COUNT(*) FROM patient p"
       , "the one aggregate of a query" )
@@ -262,7 +277,9 @@ let () =
     ; ( "two relations in FROM"
       , "SELECT COUNT(*) FROM patient p, condition c WHERE c.patient_id = p.id"
       , "FROM must hold one item" )
-    ; "a COUNT of a column", "SELECT COUNT(p.id) FROM patient p", "count is not taken"
+    ; ( "a COUNT of two columns"
+      , "SELECT COUNT(p.id, p.id) FROM patient p"
+      , "count takes one column" )
     ; ( "a query with no aggregate"
       , "SELECT p.id FROM patient p GROUP BY p.id"
       , "must aggregate" )

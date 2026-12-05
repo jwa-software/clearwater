@@ -512,18 +512,18 @@ let subquery outer body =
   place_filters (on_rest @ rest) inner, a, b
 ;;
 
-(* An item of [SELECT]. [Aggregator] is [COUNT] over all rows, or [SUM],
-   [AVG], [MIN], [MAX] of a column; [DistinctCount] is [COUNT(DISTINCT ...)]
-   of a column; [Column] is a column, which must then be among the columns
-   of [GROUP BY]. *)
+(* An item of [SELECT]. [Aggregator] is [COUNT] over all rows, or [COUNT],
+   [SUM], [AVG], [MIN], [MAX] of a column; [DistinctCount] is
+   [COUNT(DISTINCT ...)] of a column; [Column] is a column, which must then
+   be among the columns of [GROUP BY]. *)
 type select_item =
   | Aggregator of Aggregator.coq_T
   | DistinctCount of (Ascii.String.coq_T * Ascii.String.coq_T)
   | Column of (Ascii.String.coq_T * Ascii.String.coq_T)
 
-(* An item of [SELECT], read from the tree. [COUNT] of a column, an
-   aggregate other than [COUNT] with [DISTINCT], and an aggregate with a
-   [FILTER] or a window, are not taken.
+(* An item of [SELECT], read from the tree. An aggregate other than [COUNT]
+   with [DISTINCT], and an aggregate with a [FILTER] or a window, are not
+   taken.
    [json] is the value of the [ResTarget]. Returns the item. *)
 let read_select_item json =
   match json with
@@ -547,6 +547,7 @@ let read_select_item json =
     in
     (match name, member "agg_star" body, member "agg_distinct" body with
      | "count", `Bool true, `Null -> Aggregator Aggregator.Count
+     | "count", `Null, `Null -> Aggregator (Aggregator.CountOf (column ()))
      | "count", `Null, `Bool true -> DistinctCount (column ())
      | "sum", `Null, `Null -> Aggregator (Aggregator.Sum (column ()))
      | "avg", `Null, `Null -> Aggregator (Aggregator.Average (column ()))
@@ -570,11 +571,11 @@ let read_select_item json =
    the first one innermost. Only the conjuncts that the parser gives as the
    arguments of one [AND] are looked at for them; one inside parentheses
    further down is rejected by [predicate].
-   [COUNT(DISTINCT x)] is taken as the one aggregate of a query with no
-   [GROUP BY]: it counts the tuples of the body projected on [x] with [x]
-   not [NULL], each once. With [GROUP BY], a group whose every [x] is [NULL]
-   has the count 0 in SQL, and no operator keeps such a group once those
-   tuples are removed, so that case is rejected.
+   [COUNT(DISTINCT x)] is taken as the one aggregate of a query, the
+   others needing the body as it is: it is [COUNT(x)] over the body
+   projected on the columns of [GROUP BY] and [x], each tuple once. A tuple
+   whose [x] is [NULL] is kept there and counted as zero, so a group whose
+   every [x] is [NULL] has the count 0, as in SQL.
    [body] is the body of the [SelectStmt]. Returns the [Aggregate]
    expression. *)
 let select body =
@@ -669,7 +670,8 @@ let select body =
          if not (Stdlib.List.mem k keys)
          then reject "a column of SELECT must be in GROUP BY"
        | Aggregator
-           ( Aggregator.Sum k
+           ( Aggregator.CountOf k
+           | Aggregator.Sum k
            | Aggregator.Average k
            | Aggregator.Minimum k
            | Aggregator.Maximum k )
@@ -695,16 +697,12 @@ let select body =
   match aggregators, distinct_counts, keys with
   | [], [], _ -> reject "a query must aggregate: COUNT, SUM, AVG, MIN or MAX"
   | _, [], _ -> Expression.Aggregate (keys, aggregators, filtered)
-  | [], [ x ], [] ->
+  | [], [ x ], _ ->
+    let kept = if Stdlib.List.mem x keys then keys else keys @ [ x ] in
     Expression.Aggregate
-      ( []
-      , [ Aggregator.Count ]
-      , Expression.Distinct
-          (Expression.Project
-             ( [ x ]
-             , Expression.Filter
-                 (Predicate.Not (Predicate.IsNull (Operand.Attribute x)), filtered) )) )
-  | [], [ _ ], _ :: _ -> reject "COUNT(DISTINCT ...) is not taken with GROUP BY"
+      ( keys
+      , [ Aggregator.CountOf x ]
+      , Expression.Distinct (Expression.Project (kept, filtered)) )
   | _ -> reject "COUNT(DISTINCT ...) is taken only as the one aggregate of a query"
 ;;
 
