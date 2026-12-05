@@ -70,9 +70,18 @@ condition is guarded inside the subquery. It is accepted with the grain p.id.
   $ clearwater check --signature signature.json --grain p.id "SELECT COUNT(*) FROM patient p WHERE EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = p.id AND c.verification_status IS DISTINCT FROM 'refuted' AND cc.code IN ('E11', '44054006'))"
   accepted
 
-COUNT(DISTINCT ...) counts each patient once as well.
+COUNT(DISTINCT ...) counts each patient once as well, also within groups.
 
   $ clearwater check --signature signature.json --grain c.patient_id "SELECT COUNT(DISTINCT c.patient_id) FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.verification_status IS DISTINCT FROM 'refuted' AND cc.code IN ('E11', '44054006')"
+  accepted
+
+  $ clearwater check --signature signature.json --grain c.patient_id "SELECT cc.code, COUNT(DISTINCT c.patient_id) FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.verification_status IS DISTINCT FROM 'refuted' GROUP BY cc.code"
+  accepted
+
+COUNT of a column counts the rows in which it is not NULL, so over a LEFT
+JOIN a patient with no valid condition has the count 0.
+
+  $ clearwater check --signature signature.json --grain c.id "SELECT p.id, COUNT(c.id) FROM patient p LEFT JOIN condition c ON c.patient_id = p.id AND c.verification_status IS DISTINCT FROM 'refuted' GROUP BY p.id"
   accepted
 
 On the right side of a LEFT JOIN the validity belongs in its ON, where it

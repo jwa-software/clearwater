@@ -40,11 +40,13 @@ Definition total
       m (Map.Sorted.empty Tuple.compare)).
 
 (* The value of one aggregator over one group, as SQL gives it. [COUNT] of
- * every row counts the tuples. [SUM], [AVG], [MIN] and [MAX] pass over
- * [Null], and give [Null] where nothing is left: each adds up in a monoid
- * with an identity adjoined, [None], which stands for that. [AVG] adds up
- * a sum and a count together; the count of a value that is there is
- * positive, so the quotient needs no case for zero.
+ * every row counts the tuples; [COUNT] of an attribute counts those in
+ * which the attribute is there and not [Null], so a group in which it is
+ * [Null] throughout has the count zero. [SUM], [AVG], [MIN] and [MAX] pass
+ * over [Null], and give [Null] where nothing is left: each adds up in a
+ * monoid with an identity adjoined, [None], which stands for that. [AVG]
+ * adds up a sum and a count together; the count of a value that is there
+ * is positive, so the quotient needs no case for zero.
  * [g] is the aggregator, [ks] the attributes grouped by, [m] the relation
  * and [u] the group. Returns the value.
  *)
@@ -59,6 +61,18 @@ Definition value
           (Bin.Signed.convert.from.nat0.fast
             (total Nat0.Fast.add Nat0.Fast.Zero
               (fun (_ : Tuple) . Nat0.Fast.Positive Nat.Fast.Unity) ks m u)))
+  | Aggregator.CountOf x =>
+      Value.Number
+        (Rational.Fast.convert.from.bin.signed
+          (Bin.Signed.convert.from.nat0.fast
+            (total Nat0.Fast.add Nat0.Fast.Zero
+              (fun (t : Tuple) .
+                match Tuple.find x t with
+                | Some Value.Null => Nat0.Fast.Zero
+                | Some _          => Nat0.Fast.Positive Nat.Fast.Unity
+                | None            => Nat0.Fast.Zero
+                end)
+              ks m u)))
   | Aggregator.Sum x =>
       match total (Option.adjoin Rational.Fast.add) None
               (fun (t : Tuple) .
@@ -190,11 +204,23 @@ Proof.
         (fun (t : Tuple) . Identity.reflexivity &e) &h &u). }
   lemma values : forall (g : Aggregator) (u : Tuple), value g &ks &m1 u = value g &ks &m2 u.
   { intros g u.
-    match &g with | | x | x | x | x end.
+    match &g with | | x | x | x | x | x end.
     - simpl value in |- *.
       leibniz
         (&totals _ Nat0.Fast.add Nat0.Fast.Zero _
           (fun (_ : Tuple) . Nat0.Fast.Positive Nat.Fast.Unity) &u)
+        in |- *.
+      quod idem est.
+    - simpl value in |- *.
+      leibniz
+        (&totals _ Nat0.Fast.add Nat0.Fast.Zero _
+          (fun (t : Tuple) .
+            match Tuple.find &x t with
+            | Some Value.Null => Nat0.Fast.Zero
+            | Some _          => Nat0.Fast.Positive Nat.Fast.Unity
+            | None            => Nat0.Fast.Zero
+            end)
+          &u)
         in |- *.
       quod idem est.
     - simpl value in |- *.
@@ -397,7 +423,9 @@ Proof.
               (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) n)
             u.
   { intros g ks n u h.
-    match &g with | | x | x | x | x end.
+    match &g with | | x | x | x | x | x end.
+    - simpl in &h.
+      ex &h quodlibet.
     - simpl in &h.
       ex &h quodlibet.
     - simpl in &h.

@@ -14,13 +14,16 @@ Local Unset Elimination Schemes.
 Module Aggregator. (* Aggregator *)
 
 (* What an aggregate of SQL computes over the rows of a group: [Count] is
- * [COUNT] with a star, the number of rows; [Sum], [Average], [Minimum] and
- * [Maximum] are [SUM], [AVG], [MIN] and [MAX] of an attribute. (The star is
- * not written here: in a comment of Rocq it would open a nested comment.)
+ * [COUNT] with a star, the number of rows; [CountOf] is [COUNT] of an
+ * attribute, the number of rows in which it is not [NULL]; [Sum],
+ * [Average], [Minimum] and [Maximum] are [SUM], [AVG], [MIN] and [MAX] of an
+ * attribute. (The star is not written here: in a comment of Rocq it would
+ * open a nested comment.)
  *)
 (* Aggregator.T *)
 Inductive T : Type :=
   | Count   : T
+  | CountOf : Attribute -> T
   | Sum     : Attribute -> T
   | Average : Attribute -> T
   | Minimum : Attribute -> T
@@ -41,6 +44,7 @@ Module test. (* Aggregator.test *)
 Definition idempotent := fun (g : T) .
   match g with
   | Count     => false
+  | CountOf _ => false
   | Sum _     => false
   | Average _ => false
   | Minimum _ => true
