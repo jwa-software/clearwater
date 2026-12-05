@@ -5,22 +5,28 @@
 (* The command line:
 
      clearwater check --signature FILE [--interpretation FILE] --grain ALIAS.COLUMN [QUERY]
-     clearwater run --signature FILE --interpretation FILE --grain ALIAS.COLUMN [QUERY]
+     clearwater run --signature FILE --interpretation FILE --grain ALIAS.COLUMN
+       [--exempt REASON] [QUERY]
 
    [check] gives the verdict on the query; [run] gives it too and, when the
-   query is accepted, runs it on PostgreSQL and prints its rows. The
-   signature is read from the file after [--signature], the interpretation
-   from the one after [--interpretation]; the grain is the attribute that
-   one counted row stands for, written with an alias of the query; the query
-   is [QUERY], or the standard input when [QUERY] is left out, so that a
-   query of several lines can be piped in. The verdict goes to the standard
-   output and the exit status says it too: 0 accepted, 1 rejected, 2 when the
-   command, the grain, the signature or the interpretation could not be
-   used, 3 when PostgreSQL did not run an accepted query, so that a script
-   can tell a rejected query from a broken call. The rows of [run] follow
-   the verdict: a line of the names of the columns, then a line for each
-   row, the values apart by tabs and [NULL] written as NULL; a value that
-   holds a tab or a line break is printed as it is. *)
+   query is accepted, runs it on PostgreSQL and prints its rows. With
+   [--exempt], a person lets a rejected query run once, for the reason
+   given ([Exemption]). The signature is read from the file after
+   [--signature], the interpretation from the one after [--interpretation];
+   the grain is the attribute that one counted row stands for, written with
+   an alias of the query; the query is [QUERY], or the standard input when
+   [QUERY] is left out, so that a query of several lines can be piped in.
+   The verdict goes to the standard output and the exit status says it too:
+   0 accepted, 1 rejected, 2 when the command, the grain, the signature, the
+   interpretation or the exemption could not be used, 3 when PostgreSQL did
+   not run a query that was to run, 4 rejected and run on an exemption, so
+   that a script can tell a rejected query from a broken call, and a result
+   that the check vouches for from one that a person does. After the
+   reasons of a rejected query that runs, a line names the exemption and
+   its reason. The rows of [run] follow: a line of the names of the
+   columns, then a line for each row, the values apart by tabs and [NULL]
+   written as NULL; a value that holds a tab or a line break is printed as
+   it is. *)
 
 (* The lines printed when the arguments are not of the forms above. *)
 let usage =
@@ -29,7 +35,7 @@ let usage =
     [ "usage: clearwater check --signature FILE [--interpretation FILE] --grain \
        ALIAS.COLUMN [QUERY]"
     ; "       clearwater run --signature FILE --interpretation FILE --grain ALIAS.COLUMN \
-       [QUERY]"
+       [--exempt REASON] [QUERY]"
     ]
 ;;
 
@@ -75,33 +81,51 @@ let main arguments =
                1)))
   in
   (* [run]: [path] is the signature, [interpretation_path] the
-     interpretation, [text] the grain and [query] the query. Returns the
-     exit status. *)
-  let run_query path interpretation_path text query =
+     interpretation, [text] the grain, [reason] the value of [--exempt] if
+     it is given, and [query] the query. Returns the exit status. *)
+  let run_query path interpretation_path text reason query =
     match Command.read_grain text with
     | None ->
       prerr_endline ("clearwater: the grain " ^ text ^ " is not of the form ALIAS.COLUMN");
       2
     | Some grain ->
-      (match Declaration.read path, Interpretation.read interpretation_path with
-       | Error message, _ ->
+      let exemption =
+        match reason with
+        | None -> Ok None
+        | Some r -> Result.map Option.some (Exemption.from_flag r)
+      in
+      (match
+         Declaration.read path, Interpretation.read interpretation_path, exemption
+       with
+       | Error message, _, _ ->
          prerr_endline ("clearwater: the signature " ^ path ^ " was not read: " ^ message);
          2
-       | _, Error message ->
+       | _, Error message, _ ->
          prerr_endline
            ("clearwater: the interpretation "
             ^ interpretation_path
             ^ " was not read: "
             ^ message);
          2
-       | Ok signature, Ok interpretation ->
-         (match Command.run signature interpretation grain query with
-          | Command.Rejected reasons, _ ->
+       | _, _, Error message ->
+         prerr_endline ("clearwater: " ^ message);
+         2
+       | Ok signature, Ok interpretation, Ok exemption ->
+         let verdict, outcome =
+           Command.run ?exemption signature interpretation grain query
+         in
+         (match verdict with
+          | Command.Accepted -> print_endline "accepted"
+          | Command.Rejected reasons ->
             print_endline "rejected";
             List.iter (fun reason -> print_endline ("  " ^ reason)) reasons;
-            1
-          | Command.Accepted, Some (Ok { Command.columns; rows }) ->
-            print_endline "accepted";
+            (match outcome, exemption with
+             | Some _, Some e ->
+               print_endline ("exempted by a person: " ^ e.Exemption.reason)
+             | _ -> ()));
+         (match verdict, outcome with
+          | Command.Rejected _, None -> 1
+          | _, Some (Ok { Command.columns; rows }) ->
             print_endline (Stdlib.String.concat "\t" columns);
             List.iter
               (fun row ->
@@ -110,9 +134,8 @@ let main arguments =
                       "\t"
                       (List.map (Option.value ~default:"NULL") row)))
               rows;
-            0
-          | Command.Accepted, Some (Error message) ->
-            print_endline "accepted";
+            if verdict = Command.Accepted then 0 else 4
+          | _, Some (Error message) ->
             prerr_endline ("clearwater: PostgreSQL did not run the query: " ^ message);
             3
           (* [Command.run] gives an outcome for every accepted query. *)
@@ -128,9 +151,32 @@ let main arguments =
   | [ _; "check"; "--signature"; path; "--interpretation"; i; "--grain"; text; query ] ->
     check_query path (Some i) text query
   | [ _; "run"; "--signature"; path; "--interpretation"; i; "--grain"; text ] ->
-    run_query path i text (In_channel.input_all stdin)
+    run_query path i text None (In_channel.input_all stdin)
   | [ _; "run"; "--signature"; path; "--interpretation"; i; "--grain"; text; query ] ->
-    run_query path i text query
+    run_query path i text None query
+  | [ _
+    ; "run"
+    ; "--signature"
+    ; path
+    ; "--interpretation"
+    ; i
+    ; "--grain"
+    ; text
+    ; "--exempt"
+    ; reason
+    ] -> run_query path i text (Some reason) (In_channel.input_all stdin)
+  | [ _
+    ; "run"
+    ; "--signature"
+    ; path
+    ; "--interpretation"
+    ; i
+    ; "--grain"
+    ; text
+    ; "--exempt"
+    ; reason
+    ; query
+    ] -> run_query path i text (Some reason) query
   | _ ->
     prerr_endline usage;
     2
