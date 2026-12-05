@@ -21,6 +21,7 @@
   (rocq-core (and (>= 9.3) (< 9.4~)))
   (rocq-principia (= 0.18.4))
   (pg_query (= 0.9.8))
+  (postgresql (= 5.4.0))
   (yojson (>= 2.0))
   (ocamlformat (and :with-dev-setup (= 0.30.0))))
  (tags (rocq "logpath:Clearwater")))

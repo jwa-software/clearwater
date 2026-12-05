@@ -112,5 +112,41 @@ grain, are not a verdict.
   [2]
 
   $ clearwater check "SELECT COUNT(*) FROM patient p"
-  usage: clearwater check --signature FILE --grain ALIAS.COLUMN [QUERY]
+  usage: clearwater check --signature FILE [--interpretation FILE] --grain ALIAS.COLUMN [QUERY]
+         clearwater run --signature FILE --interpretation FILE --grain ALIAS.COLUMN [QUERY]
+  [2]
+
+An interpretation says where each relation is found: here every relation is
+a table of the namespace public, the tables of the conditions named apart
+from their relations.
+
+  $ cat > interpretation.json <<'EOF'
+  > { "namespace": "public",
+  >   "relations": [
+  >     { "name": "patient", "table": "patient" },
+  >     { "name": "condition", "table": "conditions" },
+  >     { "name": "condition_coding", "table": "condition_codings" } ] }
+  > EOF
+
+Through it, the query names the tables, and the check is the same.
+
+  $ clearwater check --signature signature.json --interpretation interpretation.json --grain c.id "SELECT COUNT(*) FROM patient p JOIN public.conditions c ON c.patient_id = p.id WHERE c.verification_status IS DISTINCT FROM 'refuted'"
+  accepted
+
+  $ clearwater check --signature signature.json --interpretation interpretation.json --grain c.id "SELECT COUNT(*) FROM patient p JOIN condition c ON c.patient_id = p.id"
+  rejected
+    the table condition is no relation of the interpretation, whose namespace is public (at byte 36)
+  [1]
+
+run runs a query on PostgreSQL only when it is accepted, so a rejected query
+needs no database, and run needs an interpretation.
+
+  $ clearwater run --signature signature.json --interpretation interpretation.json --grain c.id "SELECT COUNT(*) FROM patient p JOIN conditions c ON c.patient_id = p.id"
+  rejected
+    condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead
+  [1]
+
+  $ clearwater run --signature signature.json --grain c.id "SELECT COUNT(*) FROM patient p"
+  usage: clearwater check --signature FILE [--interpretation FILE] --grain ALIAS.COLUMN [QUERY]
+         clearwater run --signature FILE --interpretation FILE --grain ALIAS.COLUMN [QUERY]
   [2]

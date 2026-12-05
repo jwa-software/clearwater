@@ -275,7 +275,7 @@ let rec place_filters conjuncts e =
     reject "a projection, DISTINCT or EXISTS inside FROM is not taken"
 ;;
 
-(* An item of [FROM]: a relation under a table alias, or an inner or left
+(* An item of [FROM]: a table under a table alias, or an inner or left
    join of two items on one equality of an attribute of each side. Every
    other conjunct of an [ON] must speak of one alias only. For an inner join
    it is returned, to be put on the scan of that alias with the conjuncts of
@@ -285,25 +285,42 @@ let rec place_filters conjuncts e =
    [WHERE] on that side, which removes rows of the result, must not be put
    with it. A conjunct of a left join's [ON] on its left side removes no
    tuple of the left side, which no operator expresses, so it is rejected.
-   A relation written without an alias takes its name as its table alias.
-   An alias bound twice is rejected: PostgreSQL would refuse the query when
-   it runs it, and the filters of the two scans could not be told apart.
-   [json] is the node. Returns the expression, the aliases of its scans, and
+   A table is the relation that the interpretation says it holds; with no
+   interpretation it is the relation of its own name, and may not be named
+   with a namespace. A table written without an alias takes its name as its
+   table alias. An alias bound twice is rejected: PostgreSQL would refuse
+   the query when it runs it, and the filters of the two scans could not be
+   told apart.
+   [interpretation] is the interpretation, if one is given, and [json] the
+   node. Returns the expression, the aliases of its scans, and
    the conjuncts of the [ON]s of its inner joins that are not join keys and
    are not inside the right side of a left join. *)
-let rec from_item json =
+let rec from_item interpretation json =
   match json with
   | `Assoc [ ("RangeVar", body) ] ->
     let location = location_in body in
-    if member "schemaname" body <> `Null
-    then reject ?location "a relation is named without its namespace";
-    let name = member "relname" body |> to_string in
+    let table = member "relname" body |> to_string in
+    let relation =
+      match interpretation, member "schemaname" body with
+      | None, `Null -> table
+      | None, _ -> reject ?location "a relation is named without its namespace"
+      | Some i, namespace ->
+        (match Interpretation.find i (to_string_option namespace) table with
+         | Some r -> r
+         | None ->
+           reject
+             ?location
+             ("the table "
+              ^ table
+              ^ " is no relation of the interpretation, whose namespace is "
+              ^ i.Interpretation.namespace))
+    in
     let alias =
       match member "alias" body with
-      | `Null -> name
+      | `Null -> table
       | a -> member "aliasname" a |> to_string
     in
-    Expression.Scan (ascii_string name, ascii_string alias), [ alias ], []
+    Expression.Scan (ascii_string relation, ascii_string alias), [ alias ], []
   | `Assoc [ ("JoinExpr", body) ] ->
     let location =
       match member "larg" body with
@@ -318,8 +335,10 @@ let rec from_item json =
     in
     if member "isNatural" body <> `Null || member "usingClause" body <> `Null
     then reject ?location "a JOIN is written with ON";
-    let left, left_aliases, left_rest = from_item (member "larg" body) in
-    let right, right_aliases, right_rest = from_item (member "rarg" body) in
+    let left, left_aliases, left_rest = from_item interpretation (member "larg" body) in
+    let right, right_aliases, right_rest =
+      from_item interpretation (member "rarg" body)
+    in
     Stdlib.List.iter
       (fun a ->
          if Stdlib.List.mem a left_aliases
@@ -395,11 +414,12 @@ let rec from_item json =
    no partner, so it is rejected. An alias bound both in the query and in
    the subquery is rejected: SQL reads it as the inner one, and the filters
    of the two could not be told apart.
-   [outer] is the aliases that the [FROM] of the query binds and [body] the
-   body of the [SubLink]. Returns the expression of the subquery, and the
+   [interpretation] is the interpretation, if one is given, [outer] the
+   aliases that the [FROM] of the query binds and [body] the body of the
+   [SubLink]. Returns the expression of the subquery, and the
    attribute of the query and the attribute of the subquery that the
    semijoin compares. *)
-let subquery outer body =
+let subquery interpretation outer body =
   let location = location_in body in
   let statement =
     match member "subselect" body with
@@ -418,7 +438,7 @@ let subquery outer body =
   then reject ?location "LIMIT is not taken";
   let inner, inner_aliases, on_rest =
     match member "fromClause" statement with
-    | `List [ item ] -> from_item item
+    | `List [ item ] -> from_item interpretation item
     | _ -> reject ?location "FROM of a subquery must hold one item; join with JOIN ... ON"
   in
   Stdlib.List.iter
@@ -576,9 +596,9 @@ let read_select_item json =
    projected on the columns of [GROUP BY] and [x], each tuple once. A tuple
    whose [x] is [NULL] is kept there and counted as zero, so a group whose
    every [x] is [NULL] has the count 0, as in SQL.
-   [body] is the body of the [SelectStmt]. Returns the [Aggregate]
-   expression. *)
-let select body =
+   [interpretation] is the interpretation, if one is given, and [body] the
+   body of the [SelectStmt]. Returns the [Aggregate] expression. *)
+let select interpretation body =
   let known =
     [ "targetList"; "fromClause"; "whereClause"; "groupClause"; "op"; "limitOption" ]
   in
@@ -595,7 +615,7 @@ let select body =
   then reject "LIMIT is not taken";
   let from, from_aliases, on_rest =
     match member "fromClause" body with
-    | `List [ item ] -> from_item item
+    | `List [ item ] -> from_item interpretation item
     | _ -> reject "FROM must hold one item; join with JOIN ... ON"
   in
   let bound = Stdlib.List.map ascii_string from_aliases in
@@ -631,7 +651,7 @@ let select body =
     Stdlib.List.map
       (fun w ->
          match w with
-         | `Assoc [ ("SubLink", sb) ] -> subquery from_aliases sb
+         | `Assoc [ ("SubLink", sb) ] -> subquery interpretation from_aliases sb
          | _ -> reject "a subquery of an unknown form")
       sublinks
   in
@@ -707,10 +727,12 @@ let select body =
 ;;
 
 (* The expression that a query of SQL elaborates into.
-   [text] is the query. Returns [Ok] of the expression, or [Error] of why
-   it was not elaborated: a syntax error from PostgreSQL's parser, or a part
-   of the query outside the fragment. *)
-let elaborate text =
+   [interpretation] says which relation each table of the query holds; left
+   out, a table is the relation of its own name, as in a signature's
+   validity. [text] is the query. Returns [Ok] of the expression, or
+   [Error] of why it was not elaborated: a syntax error from PostgreSQL's
+   parser, or a part of the query outside the fragment. *)
+let elaborate ?interpretation text =
   match Pg_query.parse text with
   | Error message -> Error { message; location = None }
   | Ok json ->
@@ -718,7 +740,7 @@ let elaborate text =
        match Yojson.Safe.from_string json |> member "stmts" |> to_list with
        | [ statement ] ->
          (match member "stmt" statement with
-          | `Assoc [ ("SelectStmt", body) ] -> Ok (select body)
+          | `Assoc [ ("SelectStmt", body) ] -> Ok (select interpretation body)
           | `Assoc [ (kind, _) ] ->
             Error { message = "a query is one SELECT, not a " ^ kind; location = None }
           | _ -> Error { message = "a statement of an unknown form"; location = None })

@@ -6,8 +6,9 @@
    exactly the expression written here, and on forms outside it, each of
    which must be rejected with a message that says why. The first accepted
    query counts the conditions coded as type 2 diabetes; the test of the
-   extraction builds its expression by hand too. The test reports every
-   case that fails and names it. *)
+   extraction builds its expression by hand too. Some cases go through an
+   interpretation whose tables are named apart from the relations. The test
+   reports every case that fails and names it. *)
 
 open Clearwater
 open Clearwater_trusted
@@ -305,17 +306,69 @@ let () =
     in
     at 0
   in
+  (* A layout of storage in which the tables are named apart from the
+     relations, in a namespace of their own. *)
+  let interpretation =
+    { Interpretation.namespace = "fhir"
+    ; tables = [ "patients", "patient"; "conditions", "condition" ]
+    }
+  in
+  let interpreted =
+    [ ( "a table with its namespace and one without, through an interpretation"
+      , "SELECT COUNT(*) FROM fhir.patients p JOIN conditions c ON c.patient_id = p.id"
+      , Expression.Aggregate
+          ( []
+          , [ Aggregator.Count ]
+          , Expression.Join
+              ( attribute "p" "id"
+              , attribute "c" "patient_id"
+              , scan "patient" "p"
+              , scan "condition" "c" ) ) )
+    ; ( "a table with no alias, through an interpretation"
+      , "SELECT COUNT(*) FROM conditions WHERE conditions.code = 'E11'"
+      , Expression.Aggregate
+          ( []
+          , [ Aggregator.Count ]
+          , Expression.Filter
+              ( compare Comparator.EqualTo (column "conditions" "code") (text "E11")
+              , scan "condition" "conditions" ) ) )
+    ; ( "a subquery, through an interpretation"
+      , "SELECT COUNT(*) FROM patients p WHERE EXISTS (SELECT 1 FROM conditions c WHERE \
+         c.patient_id = p.id)"
+      , Expression.Aggregate
+          ( []
+          , [ Aggregator.Count ]
+          , Expression.SemiJoin
+              ( attribute "p" "id"
+              , attribute "c" "patient_id"
+              , scan "patient" "p"
+              , scan "condition" "c" ) ) )
+    ]
+  in
+  let interpreted_rejected =
+    [ ( "a table that the interpretation does not name"
+      , "SELECT COUNT(*) FROM observations o"
+      , "is no relation of the interpretation" )
+    ; ( "a table of another namespace"
+      , "SELECT COUNT(*) FROM public.patients p"
+      , "is no relation of the interpretation" )
+    ; ( "a relation of the signature that is no table of the interpretation"
+      , "SELECT COUNT(*) FROM patient p"
+      , "is no relation of the interpretation" )
+    ]
+  in
   let failures =
     Stdlib.List.filter_map
-      (fun (label, sql, e) ->
-         match Elaboration.elaborate sql with
+      (fun (interpretation, label, sql, e) ->
+         match Elaboration.elaborate ?interpretation sql with
          | Ok e' when e' = e -> None
          | Ok _ -> Some (label ^ ": elaborated into another expression")
          | Error f -> Some (label ^ ": rejected, " ^ f.Elaboration.message))
-      accepted
+      (Stdlib.List.map (fun (l, s, e) -> None, l, s, e) accepted
+       @ Stdlib.List.map (fun (l, s, e) -> Some interpretation, l, s, e) interpreted)
     @ Stdlib.List.filter_map
-        (fun (label, sql, part) ->
-           match Elaboration.elaborate sql with
+        (fun (interpretation, label, sql, part) ->
+           match Elaboration.elaborate ?interpretation sql with
            | Ok _ -> Some (label ^ ": elaborated, and must be rejected")
            | Error f when contains f.Elaboration.message part -> None
            | Error f ->
@@ -326,7 +379,10 @@ let () =
                 ^ "\", which does not say \""
                 ^ part
                 ^ "\""))
-        rejected
+        (Stdlib.List.map (fun (l, s, p) -> None, l, s, p) rejected
+         @ Stdlib.List.map
+             (fun (l, s, p) -> Some interpretation, l, s, p)
+             interpreted_rejected)
   in
   Stdlib.List.iter (fun f -> prerr_endline ("failed: " ^ f)) failures;
   if failures <> []
@@ -335,5 +391,8 @@ let () =
     print_endline
       (Printf.sprintf
          "elaboration_test: %d cases passed"
-         (Stdlib.List.length accepted + Stdlib.List.length rejected))
+         (Stdlib.List.length accepted
+          + Stdlib.List.length rejected
+          + Stdlib.List.length interpreted
+          + Stdlib.List.length interpreted_rejected))
 ;;
