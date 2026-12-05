@@ -6,6 +6,7 @@ From Principia Require Import Core.All.
 From Principia Require Import Types.All.
 From Principia Require Import Coding.Text.All.
 From Clearwater Require Import Value.
+From Clearwater Require Import Predicate.
 From Clearwater Require Import Signature.
 From Clearwater Require Import Expression.
 From Clearwater Require Import Database.
@@ -1807,6 +1808,4148 @@ Proof.
           (Map.Sorted.Annotated.mapping.congruence Nat0.Fast.Zero Nat0.Fast.Zero
             (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) _ _ &h0
             (Map.Sorted.Annotated.coincidence.symmetry Nat0.Fast.Zero _ _ &c3)))).
+Qed.
+
+(* The weighted sum of a convolution as an iterated sum, the left side
+ * outer: each pair of a tuple of [m1] and a tuple of [m2] adds the weight
+ * [f] of their combination under [h] times the two counts. Proved by
+ * induction over the fold that [convolve] is, each step [sum.weighting].
+ *)
+(* Multiplicity.weighting *)
+Theorem weighting
+  : forall (f : Tuple -> Nat0.Fast) (h : Tuple -> Tuple -> Tuple)
+      (m1 : Database.Relation.T Nat0.Fast) (m2 : Database.Relation.T Nat0.Fast),
+      Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+        (Map.Sorted.Annotated.scale Nat0.Fast.mul f
+          (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul Tuple.compare
+            h m1 m2))
+      = List.summation Nat0.Fast.add Nat0.Fast.Zero
+          (fun (p1 : Product Tuple Nat0.Fast) .
+            List.summation Nat0.Fast.add Nat0.Fast.Zero
+              (fun (p2 : Product Tuple Nat0.Fast) .
+                Nat0.Fast.mul (f (h (Product.first p1) (Product.first p2)))
+                  (Nat0.Fast.mul (Product.second p1) (Product.second p2)))
+              (Map.Sorted.convert.into.list m2))
+          (Map.Sorted.convert.into.list m1).
+Proof.
+  intros f h m1 m2.
+  lemma general
+    : forall (l : List (Product Tuple Nat0.Fast)) (acc : Database.Relation.T Nat0.Fast),
+        Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul &f
+            (List.fold.left
+              (fun (acc0 : Database.Relation.T Nat0.Fast) (p : Product Tuple Nat0.Fast) .
+                Map.Sorted.Annotated.accumulate Nat0.Fast.add Nat0.Fast.Zero
+                  (&h (Product.first p))
+                  (fun (_ : Tuple) (b : Nat0.Fast) . Nat0.Fast.mul (Product.second p) b)
+                  &m2 acc0)
+              acc l))
+        = Nat0.Fast.add
+            (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+              (Map.Sorted.Annotated.scale Nat0.Fast.mul &f acc))
+            (List.summation Nat0.Fast.add Nat0.Fast.Zero
+              (fun (p1 : Product Tuple Nat0.Fast) .
+                List.summation Nat0.Fast.add Nat0.Fast.Zero
+                  (fun (p2 : Product Tuple Nat0.Fast) .
+                    Nat0.Fast.mul (&f (&h (Product.first p1) (Product.first p2)))
+                      (Nat0.Fast.mul (Product.second p1) (Product.second p2)))
+                  (Map.Sorted.convert.into.list &m2))
+              l).
+  { intro l.
+    match &l with | | p (l' by IH) end per List.induction.
+    - intro acc.
+      match (Nat0.Fast.addition.identity
+              (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                (Map.Sorted.Annotated.scale Nat0.Fast.mul &f &acc))) with | _ r end.
+      ipso (symm &r).
+    - intro acc.
+      let proof e1
+        := (&IH
+             (Map.Sorted.Annotated.accumulate Nat0.Fast.add Nat0.Fast.Zero
+               (&h (Product.first &p))
+               (fun (_ : Tuple) (b : Nat0.Fast) . Nat0.Fast.mul (Product.second &p) b)
+               &m2 &acc)).
+      let proof e2
+        := (@Map.Sorted.Annotated.sum.weighting _ _ _ _ _ Tuple.compare _ _
+             Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+             &f (&h (Product.first &p))
+             (fun (_ : Tuple) (b : Nat0.Fast) . Nat0.Fast.mul (Product.second &p) b)
+             &m2 &acc).
+      lemma e3
+        : Nat0.Fast.add
+            (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+              (Map.Sorted.Annotated.scale Nat0.Fast.mul &f
+                (Map.Sorted.Annotated.accumulate Nat0.Fast.add Nat0.Fast.Zero
+                  (&h (Product.first &p))
+                  (fun (_ : Tuple) (b : Nat0.Fast) . Nat0.Fast.mul (Product.second &p) b)
+                  &m2 &acc)))
+            (List.summation Nat0.Fast.add Nat0.Fast.Zero
+              (fun (p1 : Product Tuple Nat0.Fast) .
+                List.summation Nat0.Fast.add Nat0.Fast.Zero
+                  (fun (p2 : Product Tuple Nat0.Fast) .
+                    Nat0.Fast.mul (&f (&h (Product.first p1) (Product.first p2)))
+                      (Nat0.Fast.mul (Product.second p1) (Product.second p2)))
+                  (Map.Sorted.convert.into.list &m2))
+              &l')
+          = Nat0.Fast.add
+              (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                (Map.Sorted.Annotated.scale Nat0.Fast.mul &f &acc))
+              (List.summation Nat0.Fast.add Nat0.Fast.Zero
+                (fun (p1 : Product Tuple Nat0.Fast) .
+                  List.summation Nat0.Fast.add Nat0.Fast.Zero
+                    (fun (p2 : Product Tuple Nat0.Fast) .
+                      Nat0.Fast.mul (&f (&h (Product.first p1) (Product.first p2)))
+                        (Nat0.Fast.mul (Product.second p1) (Product.second p2)))
+                    (Map.Sorted.convert.into.list &m2))
+                (List.Cons &p &l')).
+      { leibniz &e2 in |- *.
+        ipso
+          (Nat0.Fast.addition.associativity
+            (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+              (Map.Sorted.Annotated.scale Nat0.Fast.mul &f &acc))
+            _ _). }
+      ipso (trans &e1, &e3).
+  }
+  lemma z
+    : Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+        (Map.Sorted.Annotated.scale Nat0.Fast.mul &f (Map.Sorted.empty Tuple.compare))
+      = Nat0.Fast.Zero.
+  { ipso (refl _). }
+  let proof g := &general (Map.Sorted.convert.into.list &m1) (Map.Sorted.empty Tuple.compare).
+  leibniz &z in &g.
+  match (Nat0.Fast.addition.identity
+          (List.summation Nat0.Fast.add Nat0.Fast.Zero
+            (fun (p1 : Product Tuple Nat0.Fast) .
+              List.summation Nat0.Fast.add Nat0.Fast.Zero
+                (fun (p2 : Product Tuple Nat0.Fast) .
+                  Nat0.Fast.mul (&f (&h (Product.first p1) (Product.first p2)))
+                    (Nat0.Fast.mul (Product.second p1) (Product.second p2)))
+                (Map.Sorted.convert.into.list &m2))
+            (Map.Sorted.convert.into.list &m1))) with | l _ end.
+  leibniz &l in &g.
+  ipso &g.
+Qed.
+
+Module weighting. (* Multiplicity.weighting *)
+
+(* The weighted sum of a convolution, summed over its left side: each tuple
+ * of [m1] weighs, times its count, the weighted sum of [m2] under its
+ * combinations with that tuple.
+ *)
+(* Multiplicity.weighting.left *)
+Theorem left
+  : forall (f : Tuple -> Nat0.Fast) (h : Tuple -> Tuple -> Tuple)
+      (m1 : Database.Relation.T Nat0.Fast) (m2 : Database.Relation.T Nat0.Fast),
+      Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+        (Map.Sorted.Annotated.scale Nat0.Fast.mul f
+          (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul Tuple.compare
+            h m1 m2))
+      = Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul
+            (fun (t1 : Tuple) .
+              Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                (Map.Sorted.Annotated.scale Nat0.Fast.mul (fun (t2 : Tuple) . f (h t1 t2)) m2))
+            m1).
+Proof.
+  intros f h m1 m2.
+  leibniz (weighting &f &h &m1 &m2) in |- *.
+  leibniz
+    (Map.Sorted.Annotated.sum.scaling (plus := Nat0.Fast.add) Nat0.Fast.mul
+      (fun (t1 : Tuple) .
+        Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul (fun (t2 : Tuple) . &f (&h t1 t2)) &m2))
+      &m1)
+    in |- *.
+  lemma inner
+    : forall (p1 : Product Tuple Nat0.Fast),
+        List.summation Nat0.Fast.add Nat0.Fast.Zero
+          (fun (p2 : Product Tuple Nat0.Fast) .
+            Nat0.Fast.mul (&f (&h (Product.first p1) (Product.first p2)))
+              (Nat0.Fast.mul (Product.second p1) (Product.second p2)))
+          (Map.Sorted.convert.into.list &m2)
+        = Nat0.Fast.mul
+            (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+              (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                (fun (t2 : Tuple) . &f (&h (Product.first p1) t2)) &m2))
+            (Product.second p1).
+  { intro p1.
+    leibniz
+      (Map.Sorted.Annotated.sum.scaling (plus := Nat0.Fast.add) Nat0.Fast.mul
+        (fun (t2 : Tuple) . &f (&h (Product.first p1) t2)) &m2)
+      in |- *.
+    lemma each
+      : forall (p2 : Product Tuple Nat0.Fast),
+          Map.Sorted.convert.into.list &m2 contains_member p2 ->
+          Nat0.Fast.mul (&f (&h (Product.first &p1) (Product.first p2)))
+            (Nat0.Fast.mul (Product.second &p1) (Product.second p2))
+          = Nat0.Fast.mul
+              (Nat0.Fast.mul (&f (&h (Product.first &p1) (Product.first p2))) (Product.second p2))
+              (Product.second &p1).
+    { intros p2 _.
+      leibniz
+        (Nat0.Fast.multiplication.commutativity (Product.second &p1) (Product.second p2))
+        in |- *.
+      ipso (symm (Nat0.Fast.multiplication.associativity _ _ _)). }
+    leibniz (List.summation.extensionality Nat0.Fast.add Nat0.Fast.Zero _ _ _ &each) in |- *.
+    ipso
+      (@List.summation.homogeneity.right _ _ Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+        (Nat0.Fast.Positive Nat.Fast.Unity) _ (Product.second &p1)
+        (fun (p2 : Product Tuple Nat0.Fast) .
+          Nat0.Fast.mul (&f (&h (Product.first &p1) (Product.first p2))) (Product.second p2))
+        (Map.Sorted.convert.into.list &m2)). }
+  ipso (List.summation.extensionality Nat0.Fast.add Nat0.Fast.Zero _ _ _
+          (fun (p1 : Product Tuple Nat0.Fast) (_ : Map.Sorted.convert.into.list &m1 contains_member p1) .
+             &inner p1)).
+Qed.
+
+(* The weighted sum of a convolution, summed over its right side: each
+ * tuple of [m2] weighs, times its count, the weighted sum of [m1] under
+ * its combinations with that tuple. The iterated sum of [weighting] is
+ * summed in the other order.
+ *)
+(* Multiplicity.weighting.right *)
+Theorem right
+  : forall (f : Tuple -> Nat0.Fast) (h : Tuple -> Tuple -> Tuple)
+      (m1 : Database.Relation.T Nat0.Fast) (m2 : Database.Relation.T Nat0.Fast),
+      Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+        (Map.Sorted.Annotated.scale Nat0.Fast.mul f
+          (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul Tuple.compare
+            h m1 m2))
+      = Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul
+            (fun (t2 : Tuple) .
+              Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                (Map.Sorted.Annotated.scale Nat0.Fast.mul (fun (t1 : Tuple) . f (h t1 t2)) m1))
+            m2).
+Proof.
+  intros f h m1 m2.
+  leibniz (weighting &f &h &m1 &m2) in |- *.
+  lemma sw
+    : List.summation Nat0.Fast.add Nat0.Fast.Zero
+        (fun (p1 : Product Tuple Nat0.Fast) .
+          List.summation Nat0.Fast.add Nat0.Fast.Zero
+            (fun (p2 : Product Tuple Nat0.Fast) .
+              Nat0.Fast.mul (&f (&h (Product.first p1) (Product.first p2)))
+                (Nat0.Fast.mul (Product.second p1) (Product.second p2)))
+            (Map.Sorted.convert.into.list &m2))
+        (Map.Sorted.convert.into.list &m1)
+      = List.summation Nat0.Fast.add Nat0.Fast.Zero
+          (fun (p2 : Product Tuple Nat0.Fast) .
+            List.summation Nat0.Fast.add Nat0.Fast.Zero
+              (fun (p1 : Product Tuple Nat0.Fast) .
+                Nat0.Fast.mul (&f (&h (Product.first p1) (Product.first p2)))
+                  (Nat0.Fast.mul (Product.second p1) (Product.second p2)))
+              (Map.Sorted.convert.into.list &m1))
+          (Map.Sorted.convert.into.list &m2).
+  { ipso
+      (@List.summation.interchange _ _ _ Nat0.Fast.add Nat0.Fast.Zero _
+        (fun (p1 : Product Tuple Nat0.Fast) (p2 : Product Tuple Nat0.Fast) .
+          Nat0.Fast.mul (&f (&h (Product.first p1) (Product.first p2)))
+            (Nat0.Fast.mul (Product.second p1) (Product.second p2)))
+        (Map.Sorted.convert.into.list &m1) (Map.Sorted.convert.into.list &m2)). }
+  leibniz &sw in |- *.
+  leibniz
+    (Map.Sorted.Annotated.sum.scaling (plus := Nat0.Fast.add) Nat0.Fast.mul
+      (fun (t2 : Tuple) .
+        Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul (fun (t1 : Tuple) . &f (&h t1 t2)) &m1))
+      &m2)
+    in |- *.
+  lemma inner
+    : forall (p2 : Product Tuple Nat0.Fast),
+        List.summation Nat0.Fast.add Nat0.Fast.Zero
+          (fun (p1 : Product Tuple Nat0.Fast) .
+            Nat0.Fast.mul (&f (&h (Product.first p1) (Product.first p2)))
+              (Nat0.Fast.mul (Product.second p1) (Product.second p2)))
+          (Map.Sorted.convert.into.list &m1)
+        = Nat0.Fast.mul
+            (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+              (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                (fun (t1 : Tuple) . &f (&h t1 (Product.first p2))) &m1))
+            (Product.second p2).
+  { intro p2.
+    leibniz
+      (Map.Sorted.Annotated.sum.scaling (plus := Nat0.Fast.add) Nat0.Fast.mul
+        (fun (t1 : Tuple) . &f (&h t1 (Product.first p2))) &m1)
+      in |- *.
+    lemma each
+      : forall (p1 : Product Tuple Nat0.Fast),
+          Map.Sorted.convert.into.list &m1 contains_member p1 ->
+          Nat0.Fast.mul (&f (&h (Product.first p1) (Product.first &p2)))
+            (Nat0.Fast.mul (Product.second p1) (Product.second &p2))
+          = Nat0.Fast.mul
+              (Nat0.Fast.mul (&f (&h (Product.first p1) (Product.first &p2))) (Product.second p1))
+              (Product.second &p2).
+    { intros p1 _.
+      ipso (symm (Nat0.Fast.multiplication.associativity _ _ _)). }
+    leibniz (List.summation.extensionality Nat0.Fast.add Nat0.Fast.Zero _ _ _ &each) in |- *.
+    ipso
+      (@List.summation.homogeneity.right _ _ Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+        (Nat0.Fast.Positive Nat.Fast.Unity) _ (Product.second &p2)
+        (fun (p1 : Product Tuple Nat0.Fast) .
+          Nat0.Fast.mul (&f (&h (Product.first p1) (Product.first &p2))) (Product.second p1))
+        (Map.Sorted.convert.into.list &m1)). }
+  ipso (List.summation.extensionality Nat0.Fast.add Nat0.Fast.Zero _ _ _
+          (fun (p2 : Product Tuple Nat0.Fast) (_ : Map.Sorted.convert.into.list &m2 contains_member p2) .
+             &inner p2)).
+Qed.
+
+End weighting. (* Multiplicity.weighting *)
+
+(* A relation [n] has the key [b] when every count of its projection onto
+ * [b], at [u], is at most the count at [g u] of the projection onto [c] of
+ * a relation [m] that has the key [c]: a count of at most one stays so.
+ *)
+(* Multiplicity.bounding *)
+Theorem bounding
+  : forall (b : Menge.Sorted Attribute.compare) (n : Database.Relation.T Nat0.Fast)
+      (c : Menge.Sorted Attribute.compare) (m : Database.Relation.T Nat0.Fast) (g : Tuple -> Tuple),
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) c m ->
+      (forall (u : Tuple),
+         Nat0.Fast.LessThanOrEqualTo
+           (Map.Sorted.Annotated.annotation Nat0.Fast.Zero u
+             (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+               (Tuple.project (Menge.Sorted.convert.into.list b)) n))
+           (Map.Sorted.Annotated.annotation Nat0.Fast.Zero (g u)
+             (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+               (Tuple.project (Menge.Sorted.convert.into.list c)) m))) ->
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) b n.
+Proof.
+  intros b n c m g hk hle.
+  lemma null
+    : forall (k : Nat0.Fast), Nat0.Fast.LessThanOrEqualTo k Nat0.Fast.Zero -> k = Nat0.Fast.Zero.
+  { intros k h.
+    simpl Nat0.Fast.LessThanOrEqualTo, Closure.Reflexive.T in &h.
+    match &h with | e | l end.
+    - ipso &e.
+    - simpl Nat0.Fast.LessThan in &l.
+      match &l with | j e end.
+      match (Nat0.Fast.addition.conicality _ _ &e) with | _ z end.
+      ex &z quodlibet. }
+  lemma unit
+    : forall (k : Nat0.Fast),
+        Nat0.Fast.LessThanOrEqualTo k (Nat0.Fast.Positive Nat.Fast.Unity) ->
+        k = Nat0.Fast.Zero \/ k = Nat0.Fast.Positive Nat.Fast.Unity.
+  { intros k h.
+    simpl Nat0.Fast.LessThanOrEqualTo, Closure.Reflexive.T in &h.
+    match &h with | e | l end.
+    - ipso (disjoin _, &e).
+    - match &k with | | p end.
+      + ipso (disjoin (refl Nat0.Fast.Zero), _).
+      + simpl Nat0.Fast.LessThan in &l.
+        match &l with | j e end.
+        mutatis mutandis in &e.
+        match (Nat.Fast.convert.into.nat &p) with | | a end.
+        * simpl in &e.
+          congru (fun (x : Nat0) . match x with | Nat0.Zero => Nat.One | Nat0.Positive y => y end),
+            &e |- e'.
+          simpl in &e'.
+          ex &e' quodlibet.
+        * simpl in &e.
+          congru (fun (x : Nat0) . match x with | Nat0.Zero => Nat.One | Nat0.Positive y => y end),
+            &e |- e'.
+          simpl in &e'.
+          ex &e' quodlibet. }
+  modus aequans
+    (@Support.indicator.specification _ Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+      (Nat0.Fast.Positive Nat.Fast.Unity) _ _ Nat0.Fast.Zero),
+    (refl Nat0.Fast.Zero) |- h0.
+  lemma h1
+    : Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+        (Nat0.Fast.Positive Nat.Fast.Unity)
+      = Nat0.Fast.Positive Nat.Fast.Unity.
+  { ipso (refl _). }
+  simpl Database.Relation.Key in &hk |- *.
+  simpl Map.Sorted.Annotated.Coincident in &hk |- *.
+  intro u.
+  let proof mon := &hle &u.
+  let proof k2 := &hk (&g &u).
+  leibniz
+    (Map.Sorted.Annotated.mapping.specification Nat0.Fast.Zero Nat0.Fast.Zero
+      (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) (&g &u)
+      (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+        (Tuple.project (Menge.Sorted.convert.into.list &c)) &m)
+      &h0)
+    in &k2.
+  leibniz
+    (Map.Sorted.Annotated.mapping.specification Nat0.Fast.Zero Nat0.Fast.Zero
+      (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) &u
+      (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+        (Tuple.project (Menge.Sorted.convert.into.list &b)) &n)
+      &h0)
+    in |- *.
+  simpl Support.indicator in &k2.
+  match
+    (Support.test Nat0.Fast.Zero
+      (Map.Sorted.Annotated.annotation Nat0.Fast.Zero (&g &u)
+        (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+          (Tuple.project (Menge.Sorted.convert.into.list &c)) &m)))
+  with | | end |- ht.
+  - simpl Support.iverson in &k2.
+    leibniz &k2 in &mon.
+    match (&unit _ &mon) with | z | o end.
+    + leibniz &z in |- *.
+      ipso (symm &h0).
+    + leibniz &o in |- *.
+      ipso (symm &h1).
+  - simpl Support.iverson in &k2.
+    leibniz &k2 in &mon.
+    leibniz (&null _ &mon) in |- *.
+    ipso (symm &h0).
+Qed.
+
+Module marginalization. (* Multiplicity.marginalization *)
+
+(* A bound on each tuple of the left side bounds a join. When every tuple
+ * of [m1] that it holds weighs, by the weighted sum under [f] of its
+ * concatenations with [m2] plus its own weight [e], at most one where [q]
+ * holds of it and zero elsewhere, then the weighted sum of the join under
+ * [f] plus that of [m1] under [e] is at most the count of [m1] where [q]
+ * holds: each tuple of [m1] adds its bound times its count.
+ *)
+(* Multiplicity.marginalization.left *)
+Theorem left
+  : forall (f : Tuple -> Nat0.Fast) (e : Tuple -> Nat0.Fast) (q : Tuple -> Bool)
+      (m1 : Database.Relation.T Nat0.Fast) (m2 : Database.Relation.T Nat0.Fast),
+      (forall (t1 : Tuple),
+         Nat0.Fast.LessThanOrEqualTo
+           (Nat0.Fast.add
+             (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+               (Map.Sorted.Annotated.scale Nat0.Fast.mul (fun (t2 : Tuple) . f (t1 ++ t2)%list) m2))
+             (e t1))
+           (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) (q t1))
+         \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t1 m1 = Nat0.Fast.Zero) ->
+      Nat0.Fast.LessThanOrEqualTo
+        (Nat0.Fast.add
+          (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul f
+              (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+                Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) m1 m2)))
+          (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul e m1)))
+        (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul
+            (fun (t1 : Tuple) .
+              Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) (q t1))
+            m1)).
+Proof.
+  intros f e q m1 m2 hb.
+  lemma bottom : forall (n : Nat0.Fast), Nat0.Fast.LessThanOrEqualTo Nat0.Fast.Zero n.
+  { intro n.
+    mutatis mutandis in |- *.
+    ipso (Nat0.order.bottom _). }
+  lemma accumulation
+    : forall (x1 : Nat0.Fast) (x2 : Nat0.Fast) (y1 : Nat0.Fast) (y2 : Nat0.Fast),
+        Nat0.Fast.LessThanOrEqualTo x1 y1 -> Nat0.Fast.LessThanOrEqualTo x2 y2 ->
+        Nat0.Fast.LessThanOrEqualTo (Nat0.Fast.add x1 x2) (Nat0.Fast.add y1 y2).
+  { intros x1 x2 y1 y2 h1 h2.
+    mutatis mutandis in &h1, &h2 |- *.
+    ipso (Nat0.addition.order.accumulation _ _ _ _ &h1 &h2). }
+  lemma null
+    : forall (k : Nat0.Fast), Nat0.Fast.LessThanOrEqualTo k Nat0.Fast.Zero -> k = Nat0.Fast.Zero.
+  { intros k h.
+    simpl Nat0.Fast.LessThanOrEqualTo, Closure.Reflexive.T in &h.
+    match &h with | z | l end.
+    - ipso &z.
+    - simpl Nat0.Fast.LessThan in &l.
+      match &l with | j z end.
+      match (Nat0.Fast.addition.conicality _ _ &z) with | _ w end.
+      ex &w quodlibet. }
+  lemma unit
+    : forall (k : Nat0.Fast),
+        Nat0.Fast.LessThanOrEqualTo k (Nat0.Fast.Positive Nat.Fast.Unity) ->
+        k = Nat0.Fast.Zero \/ k = Nat0.Fast.Positive Nat.Fast.Unity.
+  { intros k h.
+    simpl Nat0.Fast.LessThanOrEqualTo, Closure.Reflexive.T in &h.
+    match &h with | z | l end.
+    - ipso (disjoin _, &z).
+    - match &k with | | p end.
+      + ipso (disjoin (refl Nat0.Fast.Zero), _).
+      + simpl Nat0.Fast.LessThan in &l.
+        match &l with | j z end.
+        mutatis mutandis in &z.
+        match (Nat.Fast.convert.into.nat &p) with | | a end.
+        * simpl in &z.
+          congru (fun (x : Nat0) . match x with | Nat0.Zero => Nat.One | Nat0.Positive y => y end),
+            &z |- z'.
+          simpl in &z'.
+          ex &z' quodlibet.
+        * simpl in &z.
+          congru (fun (x : Nat0) . match x with | Nat0.Zero => Nat.One | Nat0.Positive y => y end),
+            &z |- z'.
+          simpl in &z'.
+          ex &z' quodlibet. }
+  (* Each left tuple counts its bound times its count, below its indicator
+   * times its count. *)
+  leibniz (weighting.left &f (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2) in |- *.
+  lemma sb
+    : forall (k : Tuple),
+        Nat0.Fast.LessThanOrEqualTo
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero k
+            (Map.Sorted.Annotated.add Nat0.Fast.add Nat0.Fast.Zero
+              (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                (fun (t1 : Tuple) .
+                  Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                    (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                      (fun (t2 : Tuple) . &f (t1 ++ t2)%list) &m2))
+                &m1)
+              (Map.Sorted.Annotated.scale Nat0.Fast.mul &e &m1)))
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero k
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul
+              (fun (t1 : Tuple) .
+                Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) (&q t1))
+              &m1)).
+  { intro k.
+    leibniz
+      (@Map.Sorted.Annotated.addition.specification _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _
+        (Map.Sorted.Annotated.scale Nat0.Fast.mul
+          (fun (t1 : Tuple) .
+            Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+              (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                (fun (t2 : Tuple) . &f (t1 ++ t2)%list) &m2))
+          &m1)
+        (Map.Sorted.Annotated.scale Nat0.Fast.mul &e &m1) &k)
+      in |- *.
+    leibniz
+      (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        (fun (t1 : Tuple) .
+          Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul (fun (t2 : Tuple) . &f (t1 ++ t2)%list) &m2))
+        &k &m1),
+      (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        &e &k &m1),
+      (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        (fun (t1 : Tuple) .
+          Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) (&q t1))
+        &k &m1)
+      in |- *.
+    (* A sum below a value of zero or one keeps that order once both are
+     * multiplied by the count. *)
+    lemma weighed
+      : forall (y : Nat0.Fast) (z : Nat0.Fast) (b : Bool) (a : Nat0.Fast),
+          Nat0.Fast.LessThanOrEqualTo (Nat0.Fast.add y z)
+            (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) b) ->
+          Nat0.Fast.LessThanOrEqualTo
+            (Nat0.Fast.add (Nat0.Fast.mul y a) (Nat0.Fast.mul z a))
+            (Nat0.Fast.mul (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) b) a).
+    { intros y z b a h.
+      lemma d : Nat0.Fast.add (Nat0.Fast.mul y a) (Nat0.Fast.mul z a)
+                = Nat0.Fast.mul (Nat0.Fast.add y z) a.
+      { match (Nat0.Fast.multiplication.distributivity.over.addition &a &y &z) with | _ r end.
+        ipso (symm &r). }
+      leibniz &d in |- *.
+      match &b with | | end.
+      - simpl Support.iverson in &h |- *.
+        match (&unit _ &h) with | z0 | o end.
+        + leibniz &z0 in |- *.
+          match (Nat0.Fast.multiplication.annihilation &a) with | w _ end.
+          leibniz &w in |- *.
+          ipso (&bottom _).
+        + leibniz &o in |- *.
+          ipso (Closure.Reflexive.reflexivity _).
+      - simpl Support.iverson in &h |- *.
+        leibniz (&null _ &h) in |- *.
+        ipso (Closure.Reflexive.reflexivity _). }
+    match (&hb &k) with | hle | hz end.
+    - ipso (&weighed _ _ _ _ &hle).
+    - leibniz &hz in |- *.
+      match (Nat0.Fast.multiplication.annihilation
+              ((fun (t1 : Tuple) .
+                  Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                    (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                      (fun (t2 : Tuple) . &f (t1 ++ t2)%list) &m2))
+                &k)) with | _ w1 end.
+      match (Nat0.Fast.multiplication.annihilation (&e &k)) with | _ w2 end.
+      leibniz &w1, &w2 in |- *.
+      ipso (&bottom _). }
+  lemma fin
+    : Nat0.Fast.LessThanOrEqualTo
+        (Nat0.Fast.add
+          (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul
+              (fun (t1 : Tuple) .
+                Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                  (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                    (fun (t2 : Tuple) . &f (t1 ++ t2)%list) &m2))
+              &m1))
+          (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul &e &m1)))
+        (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul
+            (fun (t1 : Tuple) .
+              Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) (&q t1))
+            &m1)).
+  { leibniz
+      (symm
+        (@Map.Sorted.Annotated.sum.additivity _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul
+            (fun (t1 : Tuple) .
+              Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                  (fun (t2 : Tuple) . &f (t1 ++ t2)%list) &m2))
+            &m1)
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul &e &m1)))
+      in |- *.
+    ipso
+      (@Map.Sorted.Annotated.sum.monotonicity _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _
+        Nat0.Fast.LessThanOrEqualTo _ _ (&bottom Nat0.Fast.Zero) &accumulation &sb). }
+  ipso &fin.
+Qed.
+
+(* A bound on each tuple of the right side bounds a join. When every tuple
+ * of [m2] that it holds weighs, by the weighted sum under [f] of the
+ * concatenations of [m1] with it, at most one where [q] holds of it and
+ * zero elsewhere, then the weighted sum of the join under [f] is at most
+ * the count of [m2] where [q] holds.
+ *)
+(* Multiplicity.marginalization.right *)
+Theorem right
+  : forall (f : Tuple -> Nat0.Fast) (q : Tuple -> Bool)
+      (m1 : Database.Relation.T Nat0.Fast) (m2 : Database.Relation.T Nat0.Fast),
+      (forall (t2 : Tuple),
+         Nat0.Fast.LessThanOrEqualTo
+           (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+             (Map.Sorted.Annotated.scale Nat0.Fast.mul (fun (t1 : Tuple) . f (t1 ++ t2)%list) m1))
+           (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) (q t2))
+         \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t2 m2 = Nat0.Fast.Zero) ->
+      Nat0.Fast.LessThanOrEqualTo
+        (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul f
+            (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+              Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) m1 m2)))
+        (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul
+            (fun (t2 : Tuple) .
+              Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) (q t2))
+            m2)).
+Proof.
+  intros f q m1 m2 hb.
+  lemma bottom : forall (n : Nat0.Fast), Nat0.Fast.LessThanOrEqualTo Nat0.Fast.Zero n.
+  { intro n.
+    mutatis mutandis in |- *.
+    ipso (Nat0.order.bottom _). }
+  lemma accumulation
+    : forall (x1 : Nat0.Fast) (x2 : Nat0.Fast) (y1 : Nat0.Fast) (y2 : Nat0.Fast),
+        Nat0.Fast.LessThanOrEqualTo x1 y1 -> Nat0.Fast.LessThanOrEqualTo x2 y2 ->
+        Nat0.Fast.LessThanOrEqualTo (Nat0.Fast.add x1 x2) (Nat0.Fast.add y1 y2).
+  { intros x1 x2 y1 y2 h1 h2.
+    mutatis mutandis in &h1, &h2 |- *.
+    ipso (Nat0.addition.order.accumulation _ _ _ _ &h1 &h2). }
+  lemma null
+    : forall (k : Nat0.Fast), Nat0.Fast.LessThanOrEqualTo k Nat0.Fast.Zero -> k = Nat0.Fast.Zero.
+  { intros k h.
+    simpl Nat0.Fast.LessThanOrEqualTo, Closure.Reflexive.T in &h.
+    match &h with | z | l end.
+    - ipso &z.
+    - simpl Nat0.Fast.LessThan in &l.
+      match &l with | j z end.
+      match (Nat0.Fast.addition.conicality _ _ &z) with | _ w end.
+      ex &w quodlibet. }
+  lemma unit
+    : forall (k : Nat0.Fast),
+        Nat0.Fast.LessThanOrEqualTo k (Nat0.Fast.Positive Nat.Fast.Unity) ->
+        k = Nat0.Fast.Zero \/ k = Nat0.Fast.Positive Nat.Fast.Unity.
+  { intros k h.
+    simpl Nat0.Fast.LessThanOrEqualTo, Closure.Reflexive.T in &h.
+    match &h with | z | l end.
+    - ipso (disjoin _, &z).
+    - match &k with | | p end.
+      + ipso (disjoin (refl Nat0.Fast.Zero), _).
+      + simpl Nat0.Fast.LessThan in &l.
+        match &l with | j z end.
+        mutatis mutandis in &z.
+        match (Nat.Fast.convert.into.nat &p) with | | a end.
+        * simpl in &z.
+          congru (fun (x : Nat0) . match x with | Nat0.Zero => Nat.One | Nat0.Positive y => y end),
+            &z |- z'.
+          simpl in &z'.
+          ex &z' quodlibet.
+        * simpl in &z.
+          congru (fun (x : Nat0) . match x with | Nat0.Zero => Nat.One | Nat0.Positive y => y end),
+            &z |- z'.
+          simpl in &z'.
+          ex &z' quodlibet. }
+  lemma weighed
+    : forall (y : Nat0.Fast) (b : Bool) (a : Nat0.Fast),
+        Nat0.Fast.LessThanOrEqualTo y
+          (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) b) ->
+        Nat0.Fast.LessThanOrEqualTo (Nat0.Fast.mul y a)
+          (Nat0.Fast.mul (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) b) a).
+  { intros y b a h.
+    match &b with | | end.
+    - simpl Support.iverson in &h |- *.
+      match (&unit _ &h) with | z0 | o end.
+      + leibniz &z0 in |- *.
+        match (Nat0.Fast.multiplication.annihilation &a) with | w _ end.
+        leibniz &w in |- *.
+        ipso (&bottom _).
+      + leibniz &o in |- *.
+        ipso (Closure.Reflexive.reflexivity _).
+    - simpl Support.iverson in &h |- *.
+      leibniz (&null _ &h) in |- *.
+      ipso (Closure.Reflexive.reflexivity _). }
+  lemma sb
+    : forall (k : Tuple),
+        Nat0.Fast.LessThanOrEqualTo
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero k
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul
+              (fun (t2 : Tuple) .
+                Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                  (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                    (fun (t1 : Tuple) . &f (t1 ++ t2)%list) &m1))
+              &m2))
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero k
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul
+              (fun (t2 : Tuple) .
+                Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) (&q t2))
+              &m2)).
+  { intro k.
+    leibniz
+      (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        (fun (t2 : Tuple) .
+          Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul (fun (t1 : Tuple) . &f (t1 ++ t2)%list) &m1))
+        &k &m2),
+      (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        (fun (t2 : Tuple) .
+          Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) (&q t2))
+        &k &m2)
+      in |- *.
+    match (&hb &k) with | hle | hz end.
+    - ipso (&weighed _ _ _ &hle).
+    - leibniz &hz in |- *.
+      match (Nat0.Fast.multiplication.annihilation
+              ((fun (t2 : Tuple) .
+                  Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                    (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                      (fun (t1 : Tuple) . &f (t1 ++ t2)%list) &m1))
+                &k)) with | _ w1 end.
+      leibniz &w1 in |- *.
+      ipso (&bottom _). }
+  lemma fin
+    : Nat0.Fast.LessThanOrEqualTo
+        (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul
+            (fun (t2 : Tuple) .
+              Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                  (fun (t1 : Tuple) . &f (t1 ++ t2)%list) &m1))
+            &m2))
+        (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul
+            (fun (t2 : Tuple) .
+              Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) (&q t2))
+            &m2)).
+  { ipso
+      (@Map.Sorted.Annotated.sum.monotonicity _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _
+        Nat0.Fast.LessThanOrEqualTo _ _ (&bottom Nat0.Fast.Zero) &accumulation &sb). }
+  leibniz (weighting.right &f (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2) in |- *.
+  ipso &fin.
+Qed.
+
+End marginalization. (* Multiplicity.marginalization *)
+
+(* Two values that the comparison [=] finds equal are equal: values of two
+ * kinds, and [Null] with anything, never compare as true, and two values
+ * of one kind compare as equal only when they are.
+ *)
+(* Multiplicity.matching *)
+Theorem matching
+  : forall (v : Value) (w : Value),
+      Kleene3.test.true (Comparator.evaluate Comparator.EqualTo v w) = true -> v = w.
+Proof.
+  intros v w.
+  match &v with | x | x | x | end.
+  - match &w with | y | y | y | end.
+    + intro h.
+      simpl Comparator.evaluate in &h.
+      match (Value.compare (Value.Number &x) (Value.Number &y)) with | | | end |- ec.
+      * simpl in &h.
+        ex &h quodlibet.
+      * match (Value.comparison.specification (Value.Number &x) (Value.Number &y)) with | _ s end.
+        ipso (modus aequans &s, &ec).
+      * simpl in &h.
+        ex &h quodlibet.
+    + intro h. simpl in &h. ex &h quodlibet.
+    + intro h. simpl in &h. ex &h quodlibet.
+    + intro h. simpl in &h. ex &h quodlibet.
+  - match &w with | y | y | y | end.
+    + intro h. simpl in &h. ex &h quodlibet.
+    + intro h.
+      simpl Comparator.evaluate in &h.
+      match (Value.compare (Value.Text &x) (Value.Text &y)) with | | | end |- ec.
+      * simpl in &h.
+        ex &h quodlibet.
+      * match (Value.comparison.specification (Value.Text &x) (Value.Text &y)) with | _ s end.
+        ipso (modus aequans &s, &ec).
+      * simpl in &h.
+        ex &h quodlibet.
+    + intro h. simpl in &h. ex &h quodlibet.
+    + intro h. simpl in &h. ex &h quodlibet.
+  - match &w with | y | y | y | end.
+    + intro h. simpl in &h. ex &h quodlibet.
+    + intro h. simpl in &h. ex &h quodlibet.
+    + intro h.
+      simpl Comparator.evaluate in &h.
+      match (Value.compare (Value.Truth &x) (Value.Truth &y)) with | | | end |- ec.
+      * simpl in &h.
+        ex &h quodlibet.
+      * match (Value.comparison.specification (Value.Truth &x) (Value.Truth &y)) with | _ s end.
+        ipso (modus aequans &s, &ec).
+      * simpl in &h.
+        ex &h quodlibet.
+    + intro h. simpl in &h. ex &h quodlibet.
+  - match &w with | y | y | y | end.
+    + intro h. simpl in &h. ex &h quodlibet.
+    + intro h. simpl in &h. ex &h quodlibet.
+    + intro h. simpl in &h. ex &h quodlibet.
+    + intro h. simpl in &h. ex &h quodlibet.
+Qed.
+
+(* Two tuples whose values agree on each attribute of [l], [Null] read
+ * where a tuple gives none, have one projection onto [l]: [project] reads
+ * nothing else.
+ *)
+(* Multiplicity.agreement *)
+Theorem agreement
+  : forall (l : List Attribute) (t1 : Tuple) (t2 : Tuple),
+      (forall (x : Attribute),
+         l contains_member x ->
+         (match Tuple.find x t1 with | Some v => v | None => Value.Null end)
+         = (match Tuple.find x t2 with | Some v => v | None => Value.Null end)) ->
+      Tuple.project l t1 = Tuple.project l t2.
+Proof.
+  intros l t1 t2.
+  match &l with | | x (l' by IH) end per List.induction.
+  - intros _.
+    ipso (refl _).
+  - intro hl.
+    lemma hl'
+      : forall (y : Attribute),
+          &l' contains_member y ->
+          (match Tuple.find y &t1 with | Some v => v | None => Value.Null end)
+          = (match Tuple.find y &t2 with | Some v => v | None => Value.Null end).
+    { intros y hy.
+      ipso (&hl &y (disjoin _, &hy)). }
+    let proof r := &IH &hl'.
+    let proof e := &hl &x (disjoin (refl &x), _).
+    lemma g
+      : List.Cons
+          (Product.introduction &x
+            (match Tuple.find &x &t1 with | Some v => v | None => Value.Null end))
+          (Tuple.project &l' &t1)
+        = List.Cons
+            (Product.introduction &x
+              (match Tuple.find &x &t2 with | Some v => v | None => Value.Null end))
+            (Tuple.project &l' &t2).
+    { leibniz &e, &r in |- *.
+      ipso (refl _). }
+    ipso &g.
+Qed.
+
+Module separation. (* Multiplicity.separation *)
+
+(* A concatenation projected onto attributes under no alias of the set [s]
+ * that covers its right part is its left part so projected: the right part
+ * gives none of those attributes a value.
+ *)
+(* Multiplicity.separation.left *)
+Theorem left
+  : forall (l : List Attribute) (s : Menge.Sorted Ascii.String.compare) (t1 : Tuple) (t2 : Tuple),
+      (forall (x : Attribute),
+         l contains_member x -> Menge.Sorted.test.member (Attribute.alias x) s = false) ->
+      Tuple.Covered s t2 ->
+      Tuple.project l (t1 ++ t2)%list = Tuple.project l t1.
+Proof.
+  intros l s t1 t2 hl ht.
+  lemma v
+    : forall (x : Attribute),
+        &l contains_member x ->
+        (match Tuple.find x (&t1 ++ &t2)%list with | Some v => v | None => Value.Null end)
+        = (match Tuple.find x &t1 with | Some v => v | None => Value.Null end).
+  { intros x hx.
+    leibniz (Tuple.finding.concatenation &x &t1 &t2) in |- *.
+    leibniz (Tuple.finding.absence &s &x &t2 &ht (&hl &x &hx)) in |- *.
+    match (Tuple.find &x &t1) with | | v end.
+    - ipso (refl _).
+    - ipso (refl _). }
+  ipso (agreement &l _ _ &v).
+Qed.
+
+(* A concatenation projected onto attributes under no alias of the set [s]
+ * that covers its left part is its right part so projected: the left part
+ * gives none of those attributes a value.
+ *)
+(* Multiplicity.separation.right *)
+Theorem right
+  : forall (l : List Attribute) (s : Menge.Sorted Ascii.String.compare) (t1 : Tuple) (t2 : Tuple),
+      (forall (x : Attribute),
+         l contains_member x -> Menge.Sorted.test.member (Attribute.alias x) s = false) ->
+      Tuple.Covered s t1 ->
+      Tuple.project l (t1 ++ t2)%list = Tuple.project l t2.
+Proof.
+  intros l s t1 t2 hl ht.
+  lemma v
+    : forall (x : Attribute),
+        &l contains_member x ->
+        (match Tuple.find x (&t1 ++ &t2)%list with | Some v => v | None => Value.Null end)
+        = (match Tuple.find x &t2 with | Some v => v | None => Value.Null end).
+  { intros x hx.
+    leibniz (Tuple.finding.concatenation &x &t1 &t2) in |- *.
+    leibniz (Tuple.finding.absence &s &x &t1 &ht (&hl &x &hx)) in |- *.
+    ipso (refl _). }
+  ipso (agreement &l _ _ &v).
+Qed.
+
+End separation. (* Multiplicity.separation *)
+
+Module reading. (* Multiplicity.reading *)
+
+(* The value of an attribute in [t1 ++ t2] is its value in [t1] when the
+ * attribute is under no alias of the set that covers [t2].
+ *)
+(* Multiplicity.reading.left *)
+Theorem left
+  : forall (x : Attribute) (s : Menge.Sorted Ascii.String.compare) (t1 : Tuple) (t2 : Tuple),
+      Menge.Sorted.test.member (Attribute.alias x) s = false -> Tuple.Covered s t2 ->
+      Operand.evaluate (Operand.Attribute x) (t1 ++ t2)%list = Operand.evaluate (Operand.Attribute x) t1.
+Proof.
+  intros x s t1 t2 hx ht.
+  simpl Operand.evaluate in |- *.
+  leibniz (Tuple.finding.concatenation &x &t1 &t2) in |- *.
+  leibniz (Tuple.finding.absence &s &x &t2 &ht &hx) in |- *.
+  match (Tuple.find &x &t1) with | | v end.
+  - ipso (refl _).
+  - ipso (refl _).
+Qed.
+
+(* The value of an attribute in [t1 ++ t2] is its value in [t2] when the
+ * attribute is under no alias of the set that covers [t1].
+ *)
+(* Multiplicity.reading.right *)
+Theorem right
+  : forall (x : Attribute) (s : Menge.Sorted Ascii.String.compare) (t1 : Tuple) (t2 : Tuple),
+      Menge.Sorted.test.member (Attribute.alias x) s = false -> Tuple.Covered s t1 ->
+      Operand.evaluate (Operand.Attribute x) (t1 ++ t2)%list = Operand.evaluate (Operand.Attribute x) t2.
+Proof.
+  intros x s t1 t2 hx ht.
+  simpl Operand.evaluate in |- *.
+  leibniz (Tuple.finding.concatenation &x &t1 &t2) in |- *.
+  leibniz (Tuple.finding.absence &s &x &t1 &ht &hx) in |- *.
+  ipso (refl _).
+Qed.
+
+End reading. (* Multiplicity.reading *)
+
+Module partnering. (* Multiplicity.partnering *)
+
+(* A tuple [t1] of the left side of a join on [a = b] meets at most one
+ * partner in [m2] when [b] alone is a key of [m2]: every partner projects
+ * onto the key as the tuple of [b] alone with the value of [a] in [t1],
+ * and the key counts that tuple at most once. The aliases [s1] and [s2]
+ * keep the sides apart, so [a] is read on the left and [b] on the right.
+ *)
+(* Multiplicity.partnering.left *)
+Theorem left
+  : forall (s1 : Menge.Sorted Ascii.String.compare) (s2 : Menge.Sorted Ascii.String.compare)
+      (a : Attribute) (b : Attribute) (k2 : Menge.Sorted Attribute.compare)
+      (m2 : Database.Relation.T Nat0.Fast) (t1 : Tuple),
+      Tuple.Covered s1 t1 ->
+      (forall (t : Tuple),
+         Tuple.Covered s2 t \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t m2 = Nat0.Fast.Zero) ->
+      Menge.Sorted.test.member (Attribute.alias a) s2 = false ->
+      Menge.Sorted.test.member (Attribute.alias b) s1 = false ->
+      (forall (x : Attribute), Menge.Sorted.convert.into.list k2 contains_member x -> x = b) ->
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) k2 m2 ->
+      Nat0.Fast.LessThanOrEqualTo
+        (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul
+            (fun (t2 : Tuple) .
+              Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                (Predicate.Comparison Comparator.EqualTo (Operand.Attribute a) (Operand.Attribute b))
+                (t1 ++ t2)%list)
+            m2))
+        (Nat0.Fast.Positive Nat.Fast.Unity).
+Proof.
+  intros s1 s2 a b k2 m2 t1 ht1 hc2 ha hb hk2 key2.
+  lemma bottom : forall (n : Nat0.Fast), Nat0.Fast.LessThanOrEqualTo Nat0.Fast.Zero n.
+  { intro n.
+    mutatis mutandis in |- *.
+    ipso (Nat0.order.bottom _). }
+  lemma accumulation
+    : forall (x1 : Nat0.Fast) (x2 : Nat0.Fast) (y1 : Nat0.Fast) (y2 : Nat0.Fast),
+        Nat0.Fast.LessThanOrEqualTo x1 y1 -> Nat0.Fast.LessThanOrEqualTo x2 y2 ->
+        Nat0.Fast.LessThanOrEqualTo (Nat0.Fast.add x1 x2) (Nat0.Fast.add y1 y2).
+  { intros x1 x2 y1 y2 h1 h2.
+    mutatis mutandis in &h1, &h2 |- *.
+    ipso (Nat0.addition.order.accumulation _ _ _ _ &h1 &h2). }
+  lemma null
+    : forall (k : Nat0.Fast), Nat0.Fast.LessThanOrEqualTo k Nat0.Fast.Zero -> k = Nat0.Fast.Zero.
+  { intros k h.
+    simpl Nat0.Fast.LessThanOrEqualTo, Closure.Reflexive.T in &h.
+    match &h with | z | l end.
+    - ipso &z.
+    - simpl Nat0.Fast.LessThan in &l.
+      match &l with | j z end.
+      match (Nat0.Fast.addition.conicality _ _ &z) with | _ w end.
+      ex &w quodlibet. }
+  modus aequans
+    (@Support.indicator.specification _ Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+      (Nat0.Fast.Positive Nat.Fast.Unity) _ _ Nat0.Fast.Zero),
+    (refl Nat0.Fast.Zero) |- h0.
+  (* Where the condition holds, the right tuple projects onto the key as the
+   * one-attribute tuple of [b] with the value of [a] on the left. *)
+  lemma pt
+    : forall (t2 : Tuple),
+        Nat0.Fast.LessThanOrEqualTo
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t2
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul
+              (fun (t3 : Tuple) .
+                Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Predicate.Comparison Comparator.EqualTo (Operand.Attribute &a) (Operand.Attribute &b))
+                  (&t1 ++ t3)%list)
+              &m2))
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t2
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul
+              (fun (t3 : Tuple) .
+                Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Ordered.equal_to Tuple.compare
+                    (Tuple.project (Menge.Sorted.convert.into.list &k2) t3)
+                    (Tuple.project (Menge.Sorted.convert.into.list &k2)
+                      (List.Cons
+                        (Product.introduction &b (Operand.evaluate (Operand.Attribute &a) &t1))
+                        List.Nil))))
+              &m2)).
+  { intro t2.
+    leibniz
+      (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        (fun (t3 : Tuple) .
+          Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+            (Predicate.Comparison Comparator.EqualTo (Operand.Attribute &a) (Operand.Attribute &b))
+            (&t1 ++ t3)%list)
+        &t2 &m2),
+      (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        (fun (t3 : Tuple) .
+          Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+            (Ordered.equal_to Tuple.compare
+              (Tuple.project (Menge.Sorted.convert.into.list &k2) t3)
+              (Tuple.project (Menge.Sorted.convert.into.list &k2)
+                (List.Cons
+                  (Product.introduction &b (Operand.evaluate (Operand.Attribute &a) &t1))
+                  List.Nil))))
+        &t2 &m2)
+      in |- *.
+    match (&hc2 &t2) with | ht2 | hz2 end.
+    - simpl Predicate.indicator in |- *.
+      match
+        (Kleene3.test.true
+          (Predicate.evaluate
+            (Predicate.Comparison Comparator.EqualTo (Operand.Attribute &a) (Operand.Attribute &b))
+            (&t1 ++ &t2)%list))
+      with | | end |- hx.
+      + let proof mv
+          := (matching
+               (Operand.evaluate (Operand.Attribute &a) (&t1 ++ &t2)%list)
+               (Operand.evaluate (Operand.Attribute &b) (&t1 ++ &t2)%list) &hx).
+        leibniz (reading.left &a &s2 &t1 &t2 &ha &ht2), (reading.right &b &s1 &t1 &t2 &hb &ht1)
+          in &mv.
+        lemma v
+          : forall (x : Attribute),
+              Menge.Sorted.convert.into.list &k2 contains_member x ->
+              (match Tuple.find x &t2 with | Some v => v | None => Value.Null end)
+              = (match
+                   Tuple.find x
+                     (List.Cons
+                       (Product.introduction &b (Operand.evaluate (Operand.Attribute &a) &t1))
+                       List.Nil)
+                 with
+                 | Some v => v
+                 | None => Value.Null
+                 end).
+        { intros x hx'.
+          leibniz (&hk2 &x &hx') in |- *.
+          leibniz (Tuple.finding.singleton &b (Operand.evaluate (Operand.Attribute &a) &t1)) in |- *.
+          ipso (symm &mv). }
+        let proof pe := agreement (Menge.Sorted.convert.into.list &k2) _ _ &v.
+        leibniz &pe in |- *.
+        leibniz
+          (modus aequans
+            (@Ordered.comparison.equality.reflection _ Tuple.compare _ _
+              (Tuple.project (Menge.Sorted.convert.into.list &k2)
+                (List.Cons
+                  (Product.introduction &b (Operand.evaluate (Operand.Attribute &a) &t1))
+                  List.Nil))
+              (Tuple.project (Menge.Sorted.convert.into.list &k2)
+                (List.Cons
+                  (Product.introduction &b (Operand.evaluate (Operand.Attribute &a) &t1))
+                  List.Nil))),
+            (refl _))
+          in |- *.
+        ipso (Closure.Reflexive.reflexivity _).
+      + simpl Support.iverson in |- *.
+        match (Nat0.Fast.multiplication.annihilation
+                (Map.Sorted.Annotated.annotation Nat0.Fast.Zero &t2 &m2)) with | z _ end.
+        leibniz &z in |- *.
+        ipso (&bottom _).
+    - leibniz &hz2 in |- *.
+      match (Nat0.Fast.multiplication.annihilation
+              (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                (Predicate.Comparison Comparator.EqualTo (Operand.Attribute &a) (Operand.Attribute &b))
+                (&t1 ++ &t2)%list)) with | _ z end.
+      leibniz &z in |- *.
+      ipso (&bottom _). }
+  let proof mono
+    := (@Map.Sorted.Annotated.sum.monotonicity _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _
+         Nat0.Fast.LessThanOrEqualTo _ _ (&bottom Nat0.Fast.Zero) &accumulation &pt).
+  let proof sp
+    := (@Map.Sorted.Annotated.pushing.forward.specification _ _ _ _ Tuple.compare _ _
+         Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+         (Tuple.project (Menge.Sorted.convert.into.list &k2)) &m2
+         (Tuple.project (Menge.Sorted.convert.into.list &k2)
+           (List.Cons
+             (Product.introduction &b (Operand.evaluate (Operand.Attribute &a) &t1))
+             List.Nil))).
+  leibniz (symm &sp) in &mono.
+  (* The count of the key in the right side is its own indicator. *)
+  simpl Database.Relation.Key in &key2.
+  simpl Map.Sorted.Annotated.Coincident in &key2.
+  let proof kw
+    := (&key2
+         (Tuple.project (Menge.Sorted.convert.into.list &k2)
+           (List.Cons
+             (Product.introduction &b (Operand.evaluate (Operand.Attribute &a) &t1))
+             List.Nil))).
+  leibniz
+    (Map.Sorted.Annotated.mapping.specification Nat0.Fast.Zero Nat0.Fast.Zero
+      (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity))
+      (Tuple.project (Menge.Sorted.convert.into.list &k2)
+        (List.Cons
+          (Product.introduction &b (Operand.evaluate (Operand.Attribute &a) &t1))
+          List.Nil))
+      (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+        (Tuple.project (Menge.Sorted.convert.into.list &k2)) &m2)
+      &h0)
+    in &kw.
+  simpl Support.indicator in &kw.
+  match
+    (Support.test Nat0.Fast.Zero
+      (Map.Sorted.Annotated.annotation Nat0.Fast.Zero
+        (Tuple.project (Menge.Sorted.convert.into.list &k2)
+          (List.Cons
+            (Product.introduction &b (Operand.evaluate (Operand.Attribute &a) &t1))
+            List.Nil))
+        (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+          (Tuple.project (Menge.Sorted.convert.into.list &k2)) &m2)))
+  with | | end |- ht.
+  - simpl Support.iverson in &kw.
+    leibniz &kw in &mono.
+    ipso &mono.
+  - simpl Support.iverson in &kw.
+    leibniz &kw in &mono.
+    leibniz (&null _ &mono) in |- *.
+    ipso (&bottom _).
+Qed.
+
+(* A tuple [t2] of the right side of a join on [a = b] meets at most one
+ * partner in [m1] when [a] alone is a key of [m1]: every partner projects
+ * onto the key as the tuple of [a] alone with the value of [b] in [t2],
+ * and the key counts that tuple at most once.
+ *)
+(* Multiplicity.partnering.right *)
+Theorem right
+  : forall (s1 : Menge.Sorted Ascii.String.compare) (s2 : Menge.Sorted Ascii.String.compare)
+      (a : Attribute) (b : Attribute) (k1 : Menge.Sorted Attribute.compare)
+      (m1 : Database.Relation.T Nat0.Fast) (t2 : Tuple),
+      Tuple.Covered s2 t2 ->
+      (forall (t : Tuple),
+         Tuple.Covered s1 t \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t m1 = Nat0.Fast.Zero) ->
+      Menge.Sorted.test.member (Attribute.alias a) s2 = false ->
+      Menge.Sorted.test.member (Attribute.alias b) s1 = false ->
+      (forall (x : Attribute), Menge.Sorted.convert.into.list k1 contains_member x -> x = a) ->
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) k1 m1 ->
+      Nat0.Fast.LessThanOrEqualTo
+        (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul
+            (fun (t1 : Tuple) .
+              Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                (Predicate.Comparison Comparator.EqualTo (Operand.Attribute a) (Operand.Attribute b))
+                (t1 ++ t2)%list)
+            m1))
+        (Nat0.Fast.Positive Nat.Fast.Unity).
+Proof.
+  intros s1 s2 a b k1 m1 t2 ht2 hc1 ha hb hk1 key1.
+  lemma bottom : forall (n : Nat0.Fast), Nat0.Fast.LessThanOrEqualTo Nat0.Fast.Zero n.
+  { intro n.
+    mutatis mutandis in |- *.
+    ipso (Nat0.order.bottom _). }
+  lemma accumulation
+    : forall (x1 : Nat0.Fast) (x2 : Nat0.Fast) (y1 : Nat0.Fast) (y2 : Nat0.Fast),
+        Nat0.Fast.LessThanOrEqualTo x1 y1 -> Nat0.Fast.LessThanOrEqualTo x2 y2 ->
+        Nat0.Fast.LessThanOrEqualTo (Nat0.Fast.add x1 x2) (Nat0.Fast.add y1 y2).
+  { intros x1 x2 y1 y2 h1 h2.
+    mutatis mutandis in &h1, &h2 |- *.
+    ipso (Nat0.addition.order.accumulation _ _ _ _ &h1 &h2). }
+  lemma null
+    : forall (k : Nat0.Fast), Nat0.Fast.LessThanOrEqualTo k Nat0.Fast.Zero -> k = Nat0.Fast.Zero.
+  { intros k h.
+    simpl Nat0.Fast.LessThanOrEqualTo, Closure.Reflexive.T in &h.
+    match &h with | z | l end.
+    - ipso &z.
+    - simpl Nat0.Fast.LessThan in &l.
+      match &l with | j z end.
+      match (Nat0.Fast.addition.conicality _ _ &z) with | _ w end.
+      ex &w quodlibet. }
+  modus aequans
+    (@Support.indicator.specification _ Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+      (Nat0.Fast.Positive Nat.Fast.Unity) _ _ Nat0.Fast.Zero),
+    (refl Nat0.Fast.Zero) |- h0.
+  (* Where the condition holds, the left tuple projects onto the key as the
+   * one-attribute tuple of [a] with the value of [b] on the right. *)
+  lemma pt
+    : forall (t1 : Tuple),
+        Nat0.Fast.LessThanOrEqualTo
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t1
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul
+              (fun (t3 : Tuple) .
+                Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Predicate.Comparison Comparator.EqualTo (Operand.Attribute &a) (Operand.Attribute &b))
+                  (t3 ++ &t2)%list)
+              &m1))
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t1
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul
+              (fun (t3 : Tuple) .
+                Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Ordered.equal_to Tuple.compare
+                    (Tuple.project (Menge.Sorted.convert.into.list &k1) t3)
+                    (Tuple.project (Menge.Sorted.convert.into.list &k1)
+                      (List.Cons
+                        (Product.introduction &a (Operand.evaluate (Operand.Attribute &b) &t2))
+                        List.Nil))))
+              &m1)).
+  { intro t1.
+    leibniz
+      (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        (fun (t3 : Tuple) .
+          Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+            (Predicate.Comparison Comparator.EqualTo (Operand.Attribute &a) (Operand.Attribute &b))
+            (t3 ++ &t2)%list)
+        &t1 &m1),
+      (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        (fun (t3 : Tuple) .
+          Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+            (Ordered.equal_to Tuple.compare
+              (Tuple.project (Menge.Sorted.convert.into.list &k1) t3)
+              (Tuple.project (Menge.Sorted.convert.into.list &k1)
+                (List.Cons
+                  (Product.introduction &a (Operand.evaluate (Operand.Attribute &b) &t2))
+                  List.Nil))))
+        &t1 &m1)
+      in |- *.
+    match (&hc1 &t1) with | ht1 | hz1 end.
+    - simpl Predicate.indicator in |- *.
+      match
+        (Kleene3.test.true
+          (Predicate.evaluate
+            (Predicate.Comparison Comparator.EqualTo (Operand.Attribute &a) (Operand.Attribute &b))
+            (&t1 ++ &t2)%list))
+      with | | end |- hx.
+      + let proof mv
+          := (matching
+               (Operand.evaluate (Operand.Attribute &a) (&t1 ++ &t2)%list)
+               (Operand.evaluate (Operand.Attribute &b) (&t1 ++ &t2)%list) &hx).
+        leibniz (reading.left &a &s2 &t1 &t2 &ha &ht2), (reading.right &b &s1 &t1 &t2 &hb &ht1)
+          in &mv.
+        lemma v
+          : forall (x : Attribute),
+              Menge.Sorted.convert.into.list &k1 contains_member x ->
+              (match Tuple.find x &t1 with | Some v => v | None => Value.Null end)
+              = (match
+                   Tuple.find x
+                     (List.Cons
+                       (Product.introduction &a (Operand.evaluate (Operand.Attribute &b) &t2))
+                       List.Nil)
+                 with
+                 | Some v => v
+                 | None => Value.Null
+                 end).
+        { intros x hx'.
+          leibniz (&hk1 &x &hx') in |- *.
+          leibniz (Tuple.finding.singleton &a (Operand.evaluate (Operand.Attribute &b) &t2)) in |- *.
+          ipso &mv. }
+        let proof pe := agreement (Menge.Sorted.convert.into.list &k1) _ _ &v.
+        leibniz &pe in |- *.
+        leibniz
+          (modus aequans
+            (@Ordered.comparison.equality.reflection _ Tuple.compare _ _
+              (Tuple.project (Menge.Sorted.convert.into.list &k1)
+                (List.Cons
+                  (Product.introduction &a (Operand.evaluate (Operand.Attribute &b) &t2))
+                  List.Nil))
+              (Tuple.project (Menge.Sorted.convert.into.list &k1)
+                (List.Cons
+                  (Product.introduction &a (Operand.evaluate (Operand.Attribute &b) &t2))
+                  List.Nil))),
+            (refl _))
+          in |- *.
+        ipso (Closure.Reflexive.reflexivity _).
+      + simpl Support.iverson in |- *.
+        match (Nat0.Fast.multiplication.annihilation
+                (Map.Sorted.Annotated.annotation Nat0.Fast.Zero &t1 &m1)) with | z _ end.
+        leibniz &z in |- *.
+        ipso (&bottom _).
+    - leibniz &hz1 in |- *.
+      match (Nat0.Fast.multiplication.annihilation
+              (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                (Predicate.Comparison Comparator.EqualTo (Operand.Attribute &a) (Operand.Attribute &b))
+                (&t1 ++ &t2)%list)) with | _ z end.
+      leibniz &z in |- *.
+      ipso (&bottom _). }
+  let proof mono
+    := (@Map.Sorted.Annotated.sum.monotonicity _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _
+         Nat0.Fast.LessThanOrEqualTo _ _ (&bottom Nat0.Fast.Zero) &accumulation &pt).
+  let proof sp
+    := (@Map.Sorted.Annotated.pushing.forward.specification _ _ _ _ Tuple.compare _ _
+         Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+         (Tuple.project (Menge.Sorted.convert.into.list &k1)) &m1
+         (Tuple.project (Menge.Sorted.convert.into.list &k1)
+           (List.Cons
+             (Product.introduction &a (Operand.evaluate (Operand.Attribute &b) &t2))
+             List.Nil))).
+  leibniz (symm &sp) in &mono.
+  simpl Database.Relation.Key in &key1.
+  simpl Map.Sorted.Annotated.Coincident in &key1.
+  let proof kw
+    := (&key1
+         (Tuple.project (Menge.Sorted.convert.into.list &k1)
+           (List.Cons
+             (Product.introduction &a (Operand.evaluate (Operand.Attribute &b) &t2))
+             List.Nil))).
+  leibniz
+    (Map.Sorted.Annotated.mapping.specification Nat0.Fast.Zero Nat0.Fast.Zero
+      (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity))
+      (Tuple.project (Menge.Sorted.convert.into.list &k1)
+        (List.Cons
+          (Product.introduction &a (Operand.evaluate (Operand.Attribute &b) &t2))
+          List.Nil))
+      (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+        (Tuple.project (Menge.Sorted.convert.into.list &k1)) &m1)
+      &h0)
+    in &kw.
+  simpl Support.indicator in &kw.
+  match
+    (Support.test Nat0.Fast.Zero
+      (Map.Sorted.Annotated.annotation Nat0.Fast.Zero
+        (Tuple.project (Menge.Sorted.convert.into.list &k1)
+          (List.Cons
+            (Product.introduction &a (Operand.evaluate (Operand.Attribute &b) &t2))
+            List.Nil))
+        (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+          (Tuple.project (Menge.Sorted.convert.into.list &k1)) &m1)))
+  with | | end |- ht.
+  - simpl Support.iverson in &kw.
+    leibniz &kw in &mono.
+    ipso &mono.
+  - simpl Support.iverson in &kw.
+    leibniz &kw in &mono.
+    leibniz (&null _ &mono) in |- *.
+    ipso (&bottom _).
+Qed.
+
+End partnering. (* Multiplicity.partnering *)
+
+(* Projecting onto [l2] and then onto [l1] is projecting onto [l1] at once
+ * when [l2] holds every attribute of [l1]: the first projection keeps the
+ * value of each of them.
+ *)
+(* Multiplicity.restriction *)
+Theorem restriction
+  : forall (l1 : List Attribute) (l2 : List Attribute) (t : Tuple),
+      (forall (x : Attribute), l1 contains_member x -> l2 contains_member x) ->
+      Tuple.project l1 (Tuple.project l2 t) = Tuple.project l1 t.
+Proof.
+  intros l1 l2 t hl.
+  lemma v
+    : forall (x : Attribute),
+        &l1 contains_member x ->
+        (match Tuple.find x (Tuple.project &l2 &t) with | Some v => v | None => Value.Null end)
+        = (match Tuple.find x &t with | Some v => v | None => Value.Null end).
+  { intros x hx.
+    leibniz (Tuple.finding.projection &l2 &x &t (&hl &x &hx)) in |- *.
+    ipso (refl _). }
+  ipso (agreement &l1 _ _ &v).
+Qed.
+
+(* Where the projection of [t1 ++ t2] onto the union of two keys is [u],
+ * the projections of [t1] and [t2] onto the two keys are those of [u], as
+ * long as [k1] names no attribute under an alias of [s2], which covers
+ * [t2], and [k2] none under an alias of [s1], which covers [t1].
+ *)
+(* Multiplicity.splitting *)
+Theorem splitting
+  : forall (s1 : Menge.Sorted Ascii.String.compare) (s2 : Menge.Sorted Ascii.String.compare)
+      (k1 : Menge.Sorted Attribute.compare) (k2 : Menge.Sorted Attribute.compare)
+      (t1 : Tuple) (t2 : Tuple) (u : Tuple),
+      Tuple.Covered s1 t1 -> Tuple.Covered s2 t2 ->
+      (forall (x : Attribute),
+         Menge.Sorted.convert.into.list k1 contains_member x ->
+         Menge.Sorted.test.member (Attribute.alias x) s2 = false) ->
+      (forall (x : Attribute),
+         Menge.Sorted.convert.into.list k2 contains_member x ->
+         Menge.Sorted.test.member (Attribute.alias x) s1 = false) ->
+      Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union k1 k2)) (t1 ++ t2)%list = u ->
+      Tuple.project (Menge.Sorted.convert.into.list k1) t1
+      = Tuple.project (Menge.Sorted.convert.into.list k1) u
+      /\ Tuple.project (Menge.Sorted.convert.into.list k2) t2
+         = Tuple.project (Menge.Sorted.convert.into.list k2) u.
+Proof.
+  intros s1 s2 k1 k2 t1 t2 u ht1 ht2 hk1 hk2 e.
+  lemma sub1
+    : forall (x : Attribute),
+        Menge.Sorted.convert.into.list &k1 contains_member x ->
+        Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2) contains_member x.
+  { intros x hx.
+    modus aequans (Menge.Sorted.conversion.membership _ _), &hx |- hm.
+    modus aequans (Menge.Sorted.union.membership _ _ _), (disjoin &hm, _) |- hu.
+    modus aequans (Menge.Sorted.conversion.membership _ _), &hu |- g.
+    ipso &g. }
+  lemma sub2
+    : forall (x : Attribute),
+        Menge.Sorted.convert.into.list &k2 contains_member x ->
+        Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2) contains_member x.
+  { intros x hx.
+    modus aequans (Menge.Sorted.conversion.membership _ _), &hx |- hm.
+    modus aequans (Menge.Sorted.union.membership _ _ _), (disjoin _, &hm) |- hu.
+    modus aequans (Menge.Sorted.conversion.membership _ _), &hu |- g.
+    ipso &g. }
+  leibniz (symm &e) in |- *.
+  leibniz (restriction _ _ (&t1 ++ &t2)%list &sub1), (restriction _ _ (&t1 ++ &t2)%list &sub2) in |- *.
+  leibniz (separation.left _ &s2 &t1 &t2 &hk1 &ht2), (separation.right _ &s1 &t1 &t2 &hk2 &ht1) in |- *.
+  ipso (conjoin (refl _), (refl _)).
+Qed.
+
+(* The count at [u] of a left join pushed along [p] is the sum of two
+ * parts, each weighted by whether [p] sends a tuple to [u]: the tuples of
+ * the join that meet [a = b], and the tuples of [m1] that meet no partner
+ * in [m2].
+ *)
+(* Multiplicity.opening *)
+Theorem opening
+  : forall (p : Tuple -> Tuple) (u : Tuple) (a : Attribute) (b : Attribute)
+      (m1 : Database.Relation.T Nat0.Fast) (m2 : Database.Relation.T Nat0.Fast),
+      Map.Sorted.Annotated.annotation Nat0.Fast.Zero u
+        (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare p
+          (Database.Relation.left_join Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+            (Nat0.Fast.Positive Nat.Fast.Unity) a b m1 m2))
+      = Nat0.Fast.add
+          (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul
+              (fun (t : Tuple) .
+                Nat0.Fast.mul
+                  (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                    (Ordered.equal_to Tuple.compare (p t) u))
+                  (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                    (Predicate.Comparison Comparator.EqualTo
+                      (Operand.Attribute a) (Operand.Attribute b)) t))
+              (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+                Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) m1 m2)))
+          (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul
+              (fun (t1 : Tuple) .
+                Nat0.Fast.mul
+                  (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                    (Ordered.equal_to Tuple.compare (p t1) u))
+                  (Support.complement.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                    (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                      (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                        (fun (t2 : Tuple) .
+                          Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                            (Predicate.Comparison Comparator.EqualTo
+                              (Operand.Attribute a) (Operand.Attribute b))
+                            (t1 ++ t2)%list)
+                        m2))))
+              m1)).
+Proof.
+  intros p u a b m1 m2.
+  leibniz
+    (@Map.Sorted.Annotated.pushing.forward.specification _ _ _ _ Tuple.compare _ _
+      Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+      &p
+      (Database.Relation.left_join Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+        (Nat0.Fast.Positive Nat.Fast.Unity) &a &b &m1 &m2)
+      &u)
+    in |- *.
+  (* The weight of [u] is spread over the two parts, and joins the weight
+   * that each part already has. *)
+  lemma spread
+    : Map.Sorted.Annotated.Coincident Nat0.Fast.Zero
+        (Map.Sorted.Annotated.scale Nat0.Fast.mul
+          (fun (t : Tuple) .
+            Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+              (Ordered.equal_to Tuple.compare (&p t) &u))
+          (Database.Relation.left_join Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+            (Nat0.Fast.Positive Nat.Fast.Unity) &a &b &m1 &m2))
+        (Map.Sorted.Annotated.add Nat0.Fast.add Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul
+            (fun (t : Tuple) .
+              Nat0.Fast.mul
+                (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Ordered.equal_to Tuple.compare (&p t) &u))
+                (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Predicate.Comparison Comparator.EqualTo
+                    (Operand.Attribute &a) (Operand.Attribute &b)) t))
+            (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+              Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2))
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul
+            (fun (t1 : Tuple) .
+              Nat0.Fast.mul
+                (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Ordered.equal_to Tuple.compare (&p t1) &u))
+                (Support.complement.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                    (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                      (fun (t2 : Tuple) .
+                        Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                          (Predicate.Comparison Comparator.EqualTo
+                            (Operand.Attribute &a) (Operand.Attribute &b))
+                          (t1 ++ t2)%list)
+                      &m2))))
+            &m1)).
+  { simpl Map.Sorted.Annotated.Coincident in |- *.
+    intro k.
+    lemma unfolded
+      : Database.Relation.left_join Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+          (Nat0.Fast.Positive Nat.Fast.Unity) &a &b &m1 &m2
+        = Map.Sorted.Annotated.add Nat0.Fast.add Nat0.Fast.Zero
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul
+              (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                (Predicate.Comparison Comparator.EqualTo
+                  (Operand.Attribute &a) (Operand.Attribute &b)))
+              (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+                Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2))
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul
+              (fun (t1 : Tuple) .
+                Support.complement.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                    (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                      (fun (t2 : Tuple) .
+                        Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                          (Predicate.Comparison Comparator.EqualTo
+                            (Operand.Attribute &a) (Operand.Attribute &b))
+                          (t1 ++ t2)%list)
+                      &m2)))
+              &m1).
+    { ipso (refl _). }
+    leibniz &unfolded in |- *.
+    lemma alg
+      : forall (i : Nat0.Fast) (x : Nat0.Fast) (c : Nat0.Fast) (y : Nat0.Fast) (n : Nat0.Fast),
+          Nat0.Fast.mul i (Nat0.Fast.add (Nat0.Fast.mul x c) (Nat0.Fast.mul y n))
+          = Nat0.Fast.add (Nat0.Fast.mul (Nat0.Fast.mul i x) c) (Nat0.Fast.mul (Nat0.Fast.mul i y) n).
+    { intros i x c y n.
+      match (Nat0.Fast.multiplication.distributivity.over.addition &i
+              (Nat0.Fast.mul &x &c) (Nat0.Fast.mul &y &n)) with | d _ end.
+      leibniz &d in |- *.
+      leibniz (Nat0.Fast.multiplication.associativity &i &x &c),
+              (Nat0.Fast.multiplication.associativity &i &y &n) in |- *.
+      ipso (refl _). }
+    let cv := (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+                 Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2) in |- *.
+    let ch := (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                 (Predicate.Comparison Comparator.EqualTo
+                   (Operand.Attribute &a) (Operand.Attribute &b))) in |- *.
+    let cm := (fun (t1 : Tuple) .
+                 Support.complement.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                   (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                     (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                       (fun (t2 : Tuple) . &ch (t1 ++ t2)%list) &m2))) in |- *.
+    let wt := (fun (t : Tuple) .
+                 Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                   (Ordered.equal_to Tuple.compare (&p t) &u)) in |- *.
+    leibniz
+      (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        &wt &k
+        (Map.Sorted.Annotated.add Nat0.Fast.add Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul &ch &cv)
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul &cm &m1)))
+      in |- *.
+    leibniz
+      (@Map.Sorted.Annotated.addition.specification _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _
+        (Map.Sorted.Annotated.scale Nat0.Fast.mul &ch &cv)
+        (Map.Sorted.Annotated.scale Nat0.Fast.mul &cm &m1) &k)
+      in |- *.
+    leibniz
+      (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        &ch &k &cv),
+      (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        &cm &k &m1)
+      in |- *.
+    leibniz
+      (@Map.Sorted.Annotated.addition.specification _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _
+        (Map.Sorted.Annotated.scale Nat0.Fast.mul
+          (fun (t : Tuple) .
+            Nat0.Fast.mul
+              (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                (Ordered.equal_to Tuple.compare (&p t) &u))
+              (&ch t))
+          &cv)
+        (Map.Sorted.Annotated.scale Nat0.Fast.mul
+          (fun (t1 : Tuple) .
+            Nat0.Fast.mul
+              (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                (Ordered.equal_to Tuple.compare (&p t1) &u))
+              (Support.complement.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                  (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                    (fun (t2 : Tuple) . &ch (t1 ++ t2)%list) &m2))))
+          &m1)
+        &k)
+      in |- *.
+    leibniz
+      (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        (fun (t : Tuple) .
+          Nat0.Fast.mul
+            (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+              (Ordered.equal_to Tuple.compare (&p t) &u))
+            (&ch t))
+        &k &cv),
+      (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        (fun (t1 : Tuple) .
+          Nat0.Fast.mul
+            (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+              (Ordered.equal_to Tuple.compare (&p t1) &u))
+            (Support.complement.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+              (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                  (fun (t2 : Tuple) . &ch (t1 ++ t2)%list) &m2))))
+        &k &m1)
+      in |- *.
+    ipso (&alg _ _ _ _ _). }
+  leibniz (@Map.Sorted.Annotated.sum.congruence _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _ _ _ &spread)
+    in |- *.
+  ipso (@Map.Sorted.Annotated.sum.additivity _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _ _ _).
+Qed.
+
+Module joining. (* Multiplicity.joining *)
+
+(* A join on [a = b] keeps a key [k1] of its left side when [b] alone is a
+ * key [k2] of its right side: each tuple of the left side meets at most one
+ * partner, so the join counts each projection onto [k1] at most as often
+ * as the left side does. The aliases [s1] and [s2] keep the sides apart,
+ * and [k1] names no attribute of the right side.
+ *)
+(* Multiplicity.joining.left *)
+Theorem left
+  : forall (s1 : Menge.Sorted Ascii.String.compare) (s2 : Menge.Sorted Ascii.String.compare)
+      (a : Attribute) (b : Attribute) (k1 : Menge.Sorted Attribute.compare)
+      (k2 : Menge.Sorted Attribute.compare)
+      (m1 : Database.Relation.T Nat0.Fast) (m2 : Database.Relation.T Nat0.Fast),
+      (forall (t : Tuple),
+         Tuple.Covered s1 t \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t m1 = Nat0.Fast.Zero) ->
+      (forall (t : Tuple),
+         Tuple.Covered s2 t \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t m2 = Nat0.Fast.Zero) ->
+      Menge.Sorted.test.member (Attribute.alias a) s2 = false ->
+      Menge.Sorted.test.member (Attribute.alias b) s1 = false ->
+      (forall (x : Attribute),
+         Menge.Sorted.convert.into.list k1 contains_member x ->
+         Menge.Sorted.test.member (Attribute.alias x) s2 = false) ->
+      (forall (x : Attribute), Menge.Sorted.convert.into.list k2 contains_member x -> x = b) ->
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) k1 m1 ->
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) k2 m2 ->
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) k1
+        (Map.Sorted.Annotated.scale Nat0.Fast.mul
+          (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+            (Predicate.Comparison Comparator.EqualTo (Operand.Attribute a) (Operand.Attribute b)))
+          (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul Tuple.compare
+            (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) m1 m2)).
+Proof.
+  intros s1 s2 a b k1 k2 m1 m2 hc1 hc2 ha hb hk1 hk2 key1 key2.
+  (* A map that coincides with the empty one sums to zero. *)
+  lemma vanished
+    : forall (w : Tuple -> Nat0.Fast) (n : Database.Relation.T Nat0.Fast),
+        (forall (k : Tuple),
+           Nat0.Fast.mul (w k) (Map.Sorted.Annotated.annotation Nat0.Fast.Zero k n)
+           = Nat0.Fast.Zero) ->
+        Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul w n) = Nat0.Fast.Zero.
+  { intros w n hw.
+    lemma c
+      : Map.Sorted.Annotated.Coincident Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul w n) (Map.Sorted.empty Tuple.compare).
+    { simpl Map.Sorted.Annotated.Coincident in |- *.
+      intro k.
+      leibniz (Map.Sorted.Annotated.annotation.emptiness Tuple.compare Nat0.Fast.Zero &k) in |- *.
+      let proof s3
+        := (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+             Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+             &w &k &n).
+      leibniz &s3 in |- *.
+      ipso (&hw &k). }
+    leibniz (@Map.Sorted.Annotated.sum.congruence _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _ _ _ &c)
+      in |- *.
+    ipso (Map.Sorted.Annotated.sum.emptiness Tuple.compare Nat0.Fast.add Nat0.Fast.Zero). }
+  lemma hle
+    : forall (u : Tuple),
+        Nat0.Fast.LessThanOrEqualTo
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero u
+            (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+              (Tuple.project (Menge.Sorted.convert.into.list &k1))
+              (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Predicate.Comparison Comparator.EqualTo
+                    (Operand.Attribute &a) (Operand.Attribute &b)))
+                (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+                  Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2))))
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero u
+            (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+              (Tuple.project (Menge.Sorted.convert.into.list &k1)) &m1)).
+  { intro u.
+    leibniz
+      (@Map.Sorted.Annotated.pushing.forward.specification _ _ _ _ Tuple.compare _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        (Tuple.project (Menge.Sorted.convert.into.list &k1))
+        (Map.Sorted.Annotated.scale Nat0.Fast.mul
+          (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+            (Predicate.Comparison Comparator.EqualTo (Operand.Attribute &a) (Operand.Attribute &b)))
+          (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+            Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2))
+        &u),
+      (@Map.Sorted.Annotated.pushing.forward.specification _ _ _ _ Tuple.compare _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        (Tuple.project (Menge.Sorted.convert.into.list &k1)) &m1 &u)
+      in |- *.
+    (* The two weights on the join become one. *)
+    lemma merged
+      : Map.Sorted.Annotated.Coincident Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul
+            (fun (t : Tuple) .
+              Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                (Ordered.equal_to Tuple.compare
+                  (Tuple.project (Menge.Sorted.convert.into.list &k1) t) &u))
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul
+              (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                (Predicate.Comparison Comparator.EqualTo
+                  (Operand.Attribute &a) (Operand.Attribute &b)))
+              (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+                Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2)))
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul
+            (fun (t : Tuple) .
+              Nat0.Fast.mul
+                (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Ordered.equal_to Tuple.compare
+                    (Tuple.project (Menge.Sorted.convert.into.list &k1) t) &u))
+                (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Predicate.Comparison Comparator.EqualTo
+                    (Operand.Attribute &a) (Operand.Attribute &b)) t))
+            (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+              Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2)).
+    { simpl Map.Sorted.Annotated.Coincident in |- *.
+      intro k.
+      leibniz
+        (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+          Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+          (fun (t : Tuple) .
+            Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+              (Ordered.equal_to Tuple.compare
+                (Tuple.project (Menge.Sorted.convert.into.list &k1) t) &u))
+          &k
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul
+            (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+              (Predicate.Comparison Comparator.EqualTo
+                (Operand.Attribute &a) (Operand.Attribute &b)))
+            (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+              Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2)))
+        in |- *.
+      leibniz
+        (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+          Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+          (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+            (Predicate.Comparison Comparator.EqualTo
+              (Operand.Attribute &a) (Operand.Attribute &b)))
+          &k
+          (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+            Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2))
+        in |- *.
+      leibniz
+        (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+          Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+          (fun (t : Tuple) .
+            Nat0.Fast.mul
+              (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                (Ordered.equal_to Tuple.compare
+                  (Tuple.project (Menge.Sorted.convert.into.list &k1) t) &u))
+              (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                (Predicate.Comparison Comparator.EqualTo
+                  (Operand.Attribute &a) (Operand.Attribute &b)) t))
+          &k
+          (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+            Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2))
+        in |- *.
+      ipso (symm (Nat0.Fast.multiplication.associativity _ _ _)). }
+    leibniz (@Map.Sorted.Annotated.sum.congruence _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _ _ _
+               &merged) in |- *.
+    (* Each left tuple: its partners, kept only where it projects onto [u]. *)
+    lemma core
+      : forall (t1 : Tuple),
+          Tuple.Covered &s1 t1 ->
+          Nat0.Fast.LessThanOrEqualTo
+            (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+              (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                (fun (t2 : Tuple) .
+                  Nat0.Fast.mul
+                    (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                      (Ordered.equal_to Tuple.compare
+                        (Tuple.project (Menge.Sorted.convert.into.list &k1) (t1 ++ t2)%list) &u))
+                    (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                      (Predicate.Comparison Comparator.EqualTo
+                        (Operand.Attribute &a) (Operand.Attribute &b))
+                      (t1 ++ t2)%list))
+                &m2))
+            (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+              (Ordered.equal_to Tuple.compare
+                (Tuple.project (Menge.Sorted.convert.into.list &k1) t1) &u)).
+    { intros t1 ht1.
+      match
+        (Ordered.equal_to Tuple.compare (Tuple.project (Menge.Sorted.convert.into.list &k1) &t1) &u)
+      with | | end |- hq.
+      - lemma ex
+          : forall (t2 : Tuple),
+              Nat0.Fast.mul
+                (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Ordered.equal_to Tuple.compare
+                    (Tuple.project (Menge.Sorted.convert.into.list &k1) (&t1 ++ t2)%list) &u))
+                (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Predicate.Comparison Comparator.EqualTo
+                    (Operand.Attribute &a) (Operand.Attribute &b))
+                  (&t1 ++ t2)%list)
+              = Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Predicate.Comparison Comparator.EqualTo
+                    (Operand.Attribute &a) (Operand.Attribute &b))
+                  (&t1 ++ t2)%list
+              \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t2 &m2 = Nat0.Fast.Zero.
+        { intro t2.
+          match (&hc2 &t2) with | ht2 | hz2 end.
+          - leibniz (separation.left (Menge.Sorted.convert.into.list &k1) &s2 &t1 &t2 &hk1 &ht2)
+              in |- *.
+            leibniz &hq in |- *.
+            match (Nat0.Fast.multiplication.identity
+                    (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                      (Predicate.Comparison Comparator.EqualTo
+                        (Operand.Attribute &a) (Operand.Attribute &b))
+                      (&t1 ++ &t2)%list)) with | l _ end.
+            ipso (disjoin &l, _).
+          - ipso (disjoin _, &hz2). }
+        let proof c
+          := (@Map.Sorted.Annotated.scaling.extensionality _ _ _ _ _
+               Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+               _ _ &m2 &ex).
+        leibniz (@Map.Sorted.Annotated.sum.congruence _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _ _ _
+                   &c) in |- *.
+        ipso (partnering.left &s1 &s2 &a &b &k2 &m2 &t1 &ht1 &hc2 &ha &hb &hk2 &key2).
+      - lemma zz
+          : forall (t2 : Tuple),
+              Nat0.Fast.mul
+                (Nat0.Fast.mul
+                  (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                    (Ordered.equal_to Tuple.compare
+                      (Tuple.project (Menge.Sorted.convert.into.list &k1) (&t1 ++ t2)%list) &u))
+                  (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                    (Predicate.Comparison Comparator.EqualTo
+                      (Operand.Attribute &a) (Operand.Attribute &b))
+                    (&t1 ++ t2)%list))
+                (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t2 &m2)
+              = Nat0.Fast.Zero.
+        { intro t2.
+          match (&hc2 &t2) with | ht2 | hz2 end.
+          - leibniz (separation.left (Menge.Sorted.convert.into.list &k1) &s2 &t1 &t2 &hk1 &ht2)
+              in |- *.
+            leibniz &hq in |- *.
+            simpl Support.iverson in |- *.
+            match (Nat0.Fast.multiplication.annihilation
+                    (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                      (Predicate.Comparison Comparator.EqualTo
+                        (Operand.Attribute &a) (Operand.Attribute &b))
+                      (&t1 ++ &t2)%list)) with | z1 _ end.
+            leibniz &z1 in |- *.
+            match (Nat0.Fast.multiplication.annihilation
+                    (Map.Sorted.Annotated.annotation Nat0.Fast.Zero &t2 &m2)) with | z2 _ end.
+            ipso &z2.
+          - leibniz &hz2 in |- *.
+            match (Nat0.Fast.multiplication.annihilation
+                    (Nat0.Fast.mul
+                      (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Ordered.equal_to Tuple.compare
+                          (Tuple.project (Menge.Sorted.convert.into.list &k1) (&t1 ++ &t2)%list)
+                          &u))
+                      (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Predicate.Comparison Comparator.EqualTo
+                          (Operand.Attribute &a) (Operand.Attribute &b))
+                        (&t1 ++ &t2)%list))) with | _ z end.
+            ipso &z. }
+        leibniz (&vanished _ &m2 &zz) in |- *.
+        ipso (Closure.Reflexive.reflexivity _). }
+    lemma padded
+      : forall (x : Nat0.Fast) (y : Nat0.Fast),
+          Nat0.Fast.LessThanOrEqualTo x y ->
+          Nat0.Fast.LessThanOrEqualTo (Nat0.Fast.add x Nat0.Fast.Zero) y.
+    { intros x y h.
+      match (Nat0.Fast.addition.identity &x) with | _ r end.
+      leibniz &r in |- *.
+      ipso &h. }
+    lemma unpadded
+      : forall (x : Nat0.Fast) (y : Nat0.Fast),
+          Nat0.Fast.LessThanOrEqualTo (Nat0.Fast.add x Nat0.Fast.Zero) y ->
+          Nat0.Fast.LessThanOrEqualTo x y.
+    { intros x y h.
+      match (Nat0.Fast.addition.identity &x) with | _ r end.
+      leibniz &r in &h.
+      ipso &h. }
+    lemma hper
+      : forall (t1 : Tuple),
+          Nat0.Fast.LessThanOrEqualTo
+            (Nat0.Fast.add
+              (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                  (fun (t2 : Tuple) .
+                    Nat0.Fast.mul
+                      (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Ordered.equal_to Tuple.compare
+                          (Tuple.project (Menge.Sorted.convert.into.list &k1) (t1 ++ t2)%list) &u))
+                      (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Predicate.Comparison Comparator.EqualTo
+                          (Operand.Attribute &a) (Operand.Attribute &b))
+                        (t1 ++ t2)%list))
+                  &m2))
+              Nat0.Fast.Zero)
+            (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+              (Ordered.equal_to Tuple.compare
+                (Tuple.project (Menge.Sorted.convert.into.list &k1) t1) &u))
+          \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t1 &m1 = Nat0.Fast.Zero.
+    { intro t1.
+      match (&hc1 &t1) with | ht1 | hz1 end.
+      - ipso (disjoin (&padded _ _ (&core &t1 &ht1)), _).
+      - ipso (disjoin _, &hz1). }
+    let proof mg
+      := (marginalization.left
+           (fun (t : Tuple) .
+              Nat0.Fast.mul
+                (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Ordered.equal_to Tuple.compare
+                    (Tuple.project (Menge.Sorted.convert.into.list &k1) t) &u))
+                (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Predicate.Comparison Comparator.EqualTo
+                    (Operand.Attribute &a) (Operand.Attribute &b)) t))
+           (fun (_ : Tuple) . Nat0.Fast.Zero)
+           (fun (t1 : Tuple) .
+              Ordered.equal_to Tuple.compare
+                (Tuple.project (Menge.Sorted.convert.into.list &k1) t1) &u)
+           &m1 &m2 &hper).
+    lemma z0
+      : forall (k : Tuple),
+          Nat0.Fast.mul ((fun (_ : Tuple) . Nat0.Fast.Zero) k)
+            (Map.Sorted.Annotated.annotation Nat0.Fast.Zero k &m1) = Nat0.Fast.Zero.
+    { intro k.
+      match (Nat0.Fast.multiplication.annihilation
+              (Map.Sorted.Annotated.annotation Nat0.Fast.Zero &k &m1)) with | z _ end.
+      ipso &z. }
+    leibniz (&vanished _ &m1 &z0) in &mg.
+    ipso (&unpadded _ _ &mg).
+  }
+  ipso
+    (bounding &k1 _ &k1 &m1 (fun (u : Tuple) . u) &key1 &hle).
+Qed.
+
+(* A join on [a = b] keeps a key [k2] of its right side when [a] alone is a
+ * key [k1] of its left side: each tuple of the right side meets at most one
+ * partner, so the join counts each projection onto [k2] at most as often
+ * as the right side does. The aliases [s1] and [s2] keep the sides apart,
+ * and [k2] names no attribute of the left side.
+ *)
+(* Multiplicity.joining.right *)
+Theorem right
+  : forall (s1 : Menge.Sorted Ascii.String.compare) (s2 : Menge.Sorted Ascii.String.compare)
+      (a : Attribute) (b : Attribute) (k1 : Menge.Sorted Attribute.compare)
+      (k2 : Menge.Sorted Attribute.compare)
+      (m1 : Database.Relation.T Nat0.Fast) (m2 : Database.Relation.T Nat0.Fast),
+      (forall (t : Tuple),
+         Tuple.Covered s1 t \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t m1 = Nat0.Fast.Zero) ->
+      (forall (t : Tuple),
+         Tuple.Covered s2 t \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t m2 = Nat0.Fast.Zero) ->
+      Menge.Sorted.test.member (Attribute.alias a) s2 = false ->
+      Menge.Sorted.test.member (Attribute.alias b) s1 = false ->
+      (forall (x : Attribute), Menge.Sorted.convert.into.list k1 contains_member x -> x = a) ->
+      (forall (x : Attribute),
+         Menge.Sorted.convert.into.list k2 contains_member x ->
+         Menge.Sorted.test.member (Attribute.alias x) s1 = false) ->
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) k1 m1 ->
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) k2 m2 ->
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) k2
+        (Map.Sorted.Annotated.scale Nat0.Fast.mul
+          (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+            (Predicate.Comparison Comparator.EqualTo (Operand.Attribute a) (Operand.Attribute b)))
+          (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul Tuple.compare
+            (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) m1 m2)).
+Proof.
+  intros s1 s2 a b k1 k2 m1 m2 hc1 hc2 ha hb hk1 hk2 key1 key2.
+  lemma vanished
+    : forall (w : Tuple -> Nat0.Fast) (n : Database.Relation.T Nat0.Fast),
+        (forall (k : Tuple),
+           Nat0.Fast.mul (w k) (Map.Sorted.Annotated.annotation Nat0.Fast.Zero k n)
+           = Nat0.Fast.Zero) ->
+        Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul w n) = Nat0.Fast.Zero.
+  { intros w n hw.
+    lemma c
+      : Map.Sorted.Annotated.Coincident Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul w n) (Map.Sorted.empty Tuple.compare).
+    { simpl Map.Sorted.Annotated.Coincident in |- *.
+      intro k.
+      leibniz (Map.Sorted.Annotated.annotation.emptiness Tuple.compare Nat0.Fast.Zero &k) in |- *.
+      let proof s3
+        := (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+             Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+             &w &k &n).
+      leibniz &s3 in |- *.
+      ipso (&hw &k). }
+    leibniz (@Map.Sorted.Annotated.sum.congruence _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _ _ _ &c)
+      in |- *.
+    ipso (Map.Sorted.Annotated.sum.emptiness Tuple.compare Nat0.Fast.add Nat0.Fast.Zero). }
+  lemma hle
+    : forall (u : Tuple),
+        Nat0.Fast.LessThanOrEqualTo
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero u
+            (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+              (Tuple.project (Menge.Sorted.convert.into.list &k2))
+              (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Predicate.Comparison Comparator.EqualTo
+                    (Operand.Attribute &a) (Operand.Attribute &b)))
+                (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+                  Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2))))
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero u
+            (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+              (Tuple.project (Menge.Sorted.convert.into.list &k2)) &m2)).
+  { intro u.
+    leibniz
+      (@Map.Sorted.Annotated.pushing.forward.specification _ _ _ _ Tuple.compare _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        (Tuple.project (Menge.Sorted.convert.into.list &k2))
+        (Map.Sorted.Annotated.scale Nat0.Fast.mul
+          (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+            (Predicate.Comparison Comparator.EqualTo (Operand.Attribute &a) (Operand.Attribute &b)))
+          (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+            Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2))
+        &u),
+      (@Map.Sorted.Annotated.pushing.forward.specification _ _ _ _ Tuple.compare _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        (Tuple.project (Menge.Sorted.convert.into.list &k2)) &m2 &u)
+      in |- *.
+    lemma merged
+      : Map.Sorted.Annotated.Coincident Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul
+            (fun (t : Tuple) .
+              Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                (Ordered.equal_to Tuple.compare
+                  (Tuple.project (Menge.Sorted.convert.into.list &k2) t) &u))
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul
+              (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                (Predicate.Comparison Comparator.EqualTo
+                  (Operand.Attribute &a) (Operand.Attribute &b)))
+              (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+                Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2)))
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul
+            (fun (t : Tuple) .
+              Nat0.Fast.mul
+                (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Ordered.equal_to Tuple.compare
+                    (Tuple.project (Menge.Sorted.convert.into.list &k2) t) &u))
+                (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Predicate.Comparison Comparator.EqualTo
+                    (Operand.Attribute &a) (Operand.Attribute &b)) t))
+            (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+              Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2)).
+    { simpl Map.Sorted.Annotated.Coincident in |- *.
+      intro k.
+      leibniz
+        (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+          Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+          (fun (t : Tuple) .
+            Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+              (Ordered.equal_to Tuple.compare
+                (Tuple.project (Menge.Sorted.convert.into.list &k2) t) &u))
+          &k
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul
+            (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+              (Predicate.Comparison Comparator.EqualTo
+                (Operand.Attribute &a) (Operand.Attribute &b)))
+            (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+              Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2)))
+        in |- *.
+      leibniz
+        (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+          Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+          (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+            (Predicate.Comparison Comparator.EqualTo
+              (Operand.Attribute &a) (Operand.Attribute &b)))
+          &k
+          (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+            Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2))
+        in |- *.
+      leibniz
+        (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+          Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+          (fun (t : Tuple) .
+            Nat0.Fast.mul
+              (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                (Ordered.equal_to Tuple.compare
+                  (Tuple.project (Menge.Sorted.convert.into.list &k2) t) &u))
+              (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                (Predicate.Comparison Comparator.EqualTo
+                  (Operand.Attribute &a) (Operand.Attribute &b)) t))
+          &k
+          (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+            Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2))
+        in |- *.
+      ipso (symm (Nat0.Fast.multiplication.associativity _ _ _)). }
+    leibniz (@Map.Sorted.Annotated.sum.congruence _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _ _ _
+               &merged) in |- *.
+    lemma core
+      : forall (t2 : Tuple),
+          Tuple.Covered &s2 t2 ->
+          Nat0.Fast.LessThanOrEqualTo
+            (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+              (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                (fun (t1 : Tuple) .
+                  Nat0.Fast.mul
+                    (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                      (Ordered.equal_to Tuple.compare
+                        (Tuple.project (Menge.Sorted.convert.into.list &k2) (t1 ++ t2)%list) &u))
+                    (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                      (Predicate.Comparison Comparator.EqualTo
+                        (Operand.Attribute &a) (Operand.Attribute &b))
+                      (t1 ++ t2)%list))
+                &m1))
+            (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+              (Ordered.equal_to Tuple.compare
+                (Tuple.project (Menge.Sorted.convert.into.list &k2) t2) &u)).
+    { intros t2 ht2.
+      match
+        (Ordered.equal_to Tuple.compare (Tuple.project (Menge.Sorted.convert.into.list &k2) &t2) &u)
+      with | | end |- hq.
+      - lemma ex
+          : forall (t1 : Tuple),
+              Nat0.Fast.mul
+                (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Ordered.equal_to Tuple.compare
+                    (Tuple.project (Menge.Sorted.convert.into.list &k2) (t1 ++ &t2)%list) &u))
+                (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Predicate.Comparison Comparator.EqualTo
+                    (Operand.Attribute &a) (Operand.Attribute &b))
+                  (t1 ++ &t2)%list)
+              = Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Predicate.Comparison Comparator.EqualTo
+                    (Operand.Attribute &a) (Operand.Attribute &b))
+                  (t1 ++ &t2)%list
+              \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t1 &m1 = Nat0.Fast.Zero.
+        { intro t1.
+          match (&hc1 &t1) with | ht1 | hz1 end.
+          - leibniz (separation.right (Menge.Sorted.convert.into.list &k2) &s1 &t1 &t2 &hk2 &ht1)
+              in |- *.
+            leibniz &hq in |- *.
+            match (Nat0.Fast.multiplication.identity
+                    (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                      (Predicate.Comparison Comparator.EqualTo
+                        (Operand.Attribute &a) (Operand.Attribute &b))
+                      (&t1 ++ &t2)%list)) with | l _ end.
+            ipso (disjoin &l, _).
+          - ipso (disjoin _, &hz1). }
+        let proof c
+          := (@Map.Sorted.Annotated.scaling.extensionality _ _ _ _ _
+               Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+               _ _ &m1 &ex).
+        leibniz (@Map.Sorted.Annotated.sum.congruence _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _ _ _
+                   &c) in |- *.
+        ipso (partnering.right &s1 &s2 &a &b &k1 &m1 &t2 &ht2 &hc1 &ha &hb &hk1 &key1).
+      - lemma zz
+          : forall (t1 : Tuple),
+              Nat0.Fast.mul
+                (Nat0.Fast.mul
+                  (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                    (Ordered.equal_to Tuple.compare
+                      (Tuple.project (Menge.Sorted.convert.into.list &k2) (t1 ++ &t2)%list) &u))
+                  (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                    (Predicate.Comparison Comparator.EqualTo
+                      (Operand.Attribute &a) (Operand.Attribute &b))
+                    (t1 ++ &t2)%list))
+                (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t1 &m1)
+              = Nat0.Fast.Zero.
+        { intro t1.
+          match (&hc1 &t1) with | ht1 | hz1 end.
+          - leibniz (separation.right (Menge.Sorted.convert.into.list &k2) &s1 &t1 &t2 &hk2 &ht1)
+              in |- *.
+            leibniz &hq in |- *.
+            simpl Support.iverson in |- *.
+            match (Nat0.Fast.multiplication.annihilation
+                    (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                      (Predicate.Comparison Comparator.EqualTo
+                        (Operand.Attribute &a) (Operand.Attribute &b))
+                      (&t1 ++ &t2)%list)) with | z1 _ end.
+            leibniz &z1 in |- *.
+            match (Nat0.Fast.multiplication.annihilation
+                    (Map.Sorted.Annotated.annotation Nat0.Fast.Zero &t1 &m1)) with | z2 _ end.
+            ipso &z2.
+          - leibniz &hz1 in |- *.
+            match (Nat0.Fast.multiplication.annihilation
+                    (Nat0.Fast.mul
+                      (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Ordered.equal_to Tuple.compare
+                          (Tuple.project (Menge.Sorted.convert.into.list &k2) (&t1 ++ &t2)%list)
+                          &u))
+                      (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Predicate.Comparison Comparator.EqualTo
+                          (Operand.Attribute &a) (Operand.Attribute &b))
+                        (&t1 ++ &t2)%list))) with | _ z end.
+            ipso &z. }
+        leibniz (&vanished _ &m1 &zz) in |- *.
+        ipso (Closure.Reflexive.reflexivity _). }
+    lemma hper
+      : forall (t2 : Tuple),
+          Nat0.Fast.LessThanOrEqualTo
+            (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+              (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                (fun (t1 : Tuple) .
+                  Nat0.Fast.mul
+                    (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                      (Ordered.equal_to Tuple.compare
+                        (Tuple.project (Menge.Sorted.convert.into.list &k2) (t1 ++ t2)%list) &u))
+                    (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                      (Predicate.Comparison Comparator.EqualTo
+                        (Operand.Attribute &a) (Operand.Attribute &b))
+                      (t1 ++ t2)%list))
+                &m1))
+            (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+              (Ordered.equal_to Tuple.compare
+                (Tuple.project (Menge.Sorted.convert.into.list &k2) t2) &u))
+          \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t2 &m2 = Nat0.Fast.Zero.
+    { intro t2.
+      match (&hc2 &t2) with | ht2 | hz2 end.
+      - ipso (disjoin (&core &t2 &ht2), _).
+      - ipso (disjoin _, &hz2). }
+    ipso
+      (marginalization.right
+        (fun (t : Tuple) .
+           Nat0.Fast.mul
+             (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+               (Ordered.equal_to Tuple.compare
+                 (Tuple.project (Menge.Sorted.convert.into.list &k2) t) &u))
+             (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+               (Predicate.Comparison Comparator.EqualTo
+                 (Operand.Attribute &a) (Operand.Attribute &b)) t))
+        (fun (t2 : Tuple) .
+           Ordered.equal_to Tuple.compare
+             (Tuple.project (Menge.Sorted.convert.into.list &k2) t2) &u)
+        &m1 &m2 &hper).
+  }
+  ipso
+    (bounding &k2 _ &k2 &m2 (fun (u : Tuple) . u) &key2 &hle).
+Qed.
+
+(* A join on [a = b] has the union of a key [k1] of its left side and a key
+ * [k2] of its right side as a key: a tuple of the join projects onto [k1]
+ * as its left part does and onto [k2] as its right part does, so a
+ * projection onto the union is counted at most once by each side. [k1]
+ * names no attribute of the right side, and [k2] none of the left.
+ *)
+(* Multiplicity.joining.union *)
+Theorem union
+  : forall (s1 : Menge.Sorted Ascii.String.compare) (s2 : Menge.Sorted Ascii.String.compare)
+      (a : Attribute) (b : Attribute) (k1 : Menge.Sorted Attribute.compare)
+      (k2 : Menge.Sorted Attribute.compare)
+      (m1 : Database.Relation.T Nat0.Fast) (m2 : Database.Relation.T Nat0.Fast),
+      (forall (t : Tuple),
+         Tuple.Covered s1 t \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t m1 = Nat0.Fast.Zero) ->
+      (forall (t : Tuple),
+         Tuple.Covered s2 t \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t m2 = Nat0.Fast.Zero) ->
+      (forall (x : Attribute),
+         Menge.Sorted.convert.into.list k1 contains_member x ->
+         Menge.Sorted.test.member (Attribute.alias x) s2 = false) ->
+      (forall (x : Attribute),
+         Menge.Sorted.convert.into.list k2 contains_member x ->
+         Menge.Sorted.test.member (Attribute.alias x) s1 = false) ->
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) k1 m1 ->
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) k2 m2 ->
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+        (Menge.Sorted.union k1 k2)
+        (Map.Sorted.Annotated.scale Nat0.Fast.mul
+          (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+            (Predicate.Comparison Comparator.EqualTo (Operand.Attribute a) (Operand.Attribute b)))
+          (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul Tuple.compare
+            (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) m1 m2)).
+Proof.
+  intros s1 s2 a b k1 k2 m1 m2 hc1 hc2 hk1 hk2 key1 key2.
+  lemma bottom : forall (n : Nat0.Fast), Nat0.Fast.LessThanOrEqualTo Nat0.Fast.Zero n.
+  { intro n.
+    mutatis mutandis in |- *.
+    ipso (Nat0.order.bottom _). }
+  lemma accumulation
+    : forall (x1 : Nat0.Fast) (x2 : Nat0.Fast) (y1 : Nat0.Fast) (y2 : Nat0.Fast),
+        Nat0.Fast.LessThanOrEqualTo x1 y1 -> Nat0.Fast.LessThanOrEqualTo x2 y2 ->
+        Nat0.Fast.LessThanOrEqualTo (Nat0.Fast.add x1 x2) (Nat0.Fast.add y1 y2).
+  { intros x1 x2 y1 y2 h1 h2.
+    mutatis mutandis in &h1, &h2 |- *.
+    ipso (Nat0.addition.order.accumulation _ _ _ _ &h1 &h2). }
+  lemma null
+    : forall (k : Nat0.Fast), Nat0.Fast.LessThanOrEqualTo k Nat0.Fast.Zero -> k = Nat0.Fast.Zero.
+  { intros k h.
+    simpl Nat0.Fast.LessThanOrEqualTo, Closure.Reflexive.T in &h.
+    match &h with | z | l end.
+    - ipso &z.
+    - simpl Nat0.Fast.LessThan in &l.
+      match &l with | j z end.
+      match (Nat0.Fast.addition.conicality _ _ &z) with | _ w end.
+      ex &w quodlibet. }
+  modus aequans
+    (@Support.indicator.specification _ Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+      (Nat0.Fast.Positive Nat.Fast.Unity) _ _ Nat0.Fast.Zero),
+    (refl Nat0.Fast.Zero) |- h0.
+  lemma vanished
+    : forall (w : Tuple -> Nat0.Fast) (n : Database.Relation.T Nat0.Fast),
+        (forall (k : Tuple),
+           Nat0.Fast.mul (w k) (Map.Sorted.Annotated.annotation Nat0.Fast.Zero k n)
+           = Nat0.Fast.Zero) ->
+        Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul w n) = Nat0.Fast.Zero.
+  { intros w n hw.
+    lemma c
+      : Map.Sorted.Annotated.Coincident Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul w n) (Map.Sorted.empty Tuple.compare).
+    { simpl Map.Sorted.Annotated.Coincident in |- *.
+      intro k.
+      leibniz (Map.Sorted.Annotated.annotation.emptiness Tuple.compare Nat0.Fast.Zero &k) in |- *.
+      let proof s3
+        := (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+             Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+             &w &k &n).
+      leibniz &s3 in |- *.
+      ipso (&hw &k). }
+    leibniz (@Map.Sorted.Annotated.sum.congruence _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _ _ _ &c)
+      in |- *.
+    ipso (Map.Sorted.Annotated.sum.emptiness Tuple.compare Nat0.Fast.add Nat0.Fast.Zero). }
+  lemma hle
+    : forall (u : Tuple),
+        Nat0.Fast.LessThanOrEqualTo
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero u
+            (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+              (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2)))
+              (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Predicate.Comparison Comparator.EqualTo
+                    (Operand.Attribute &a) (Operand.Attribute &b)))
+                (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+                  Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2))))
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero
+            (Tuple.project (Menge.Sorted.convert.into.list &k1) u)
+            (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+              (Tuple.project (Menge.Sorted.convert.into.list &k1)) &m1)).
+  { intro u.
+    leibniz
+      (@Map.Sorted.Annotated.pushing.forward.specification _ _ _ _ Tuple.compare _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2)))
+        (Map.Sorted.Annotated.scale Nat0.Fast.mul
+          (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+            (Predicate.Comparison Comparator.EqualTo (Operand.Attribute &a) (Operand.Attribute &b)))
+          (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+            Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2))
+        &u),
+      (@Map.Sorted.Annotated.pushing.forward.specification _ _ _ _ Tuple.compare _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        (Tuple.project (Menge.Sorted.convert.into.list &k1)) &m1
+        (Tuple.project (Menge.Sorted.convert.into.list &k1) &u))
+      in |- *.
+    lemma merged
+      : Map.Sorted.Annotated.Coincident Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul
+            (fun (t : Tuple) .
+              Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                (Ordered.equal_to Tuple.compare
+                  (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2)) t) &u))
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul
+              (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                (Predicate.Comparison Comparator.EqualTo
+                  (Operand.Attribute &a) (Operand.Attribute &b)))
+              (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+                Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2)))
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul
+            (fun (t : Tuple) .
+              Nat0.Fast.mul
+                (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Ordered.equal_to Tuple.compare
+                    (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2)) t)
+                    &u))
+                (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Predicate.Comparison Comparator.EqualTo
+                    (Operand.Attribute &a) (Operand.Attribute &b)) t))
+            (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+              Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2)).
+    { simpl Map.Sorted.Annotated.Coincident in |- *.
+      intro k.
+      leibniz
+        (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+          Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+          (fun (t : Tuple) .
+            Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+              (Ordered.equal_to Tuple.compare
+                (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2)) t) &u))
+          &k
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul
+            (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+              (Predicate.Comparison Comparator.EqualTo
+                (Operand.Attribute &a) (Operand.Attribute &b)))
+            (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+              Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2)))
+        in |- *.
+      leibniz
+        (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+          Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+          (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+            (Predicate.Comparison Comparator.EqualTo
+              (Operand.Attribute &a) (Operand.Attribute &b)))
+          &k
+          (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+            Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2))
+        in |- *.
+      leibniz
+        (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+          Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+          (fun (t : Tuple) .
+            Nat0.Fast.mul
+              (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                (Ordered.equal_to Tuple.compare
+                  (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2)) t)
+                  &u))
+              (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                (Predicate.Comparison Comparator.EqualTo
+                  (Operand.Attribute &a) (Operand.Attribute &b)) t))
+          &k
+          (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+            Tuple.compare (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list) &m1 &m2))
+        in |- *.
+      ipso (symm (Nat0.Fast.multiplication.associativity _ _ _)). }
+    leibniz (@Map.Sorted.Annotated.sum.congruence _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _ _ _
+               &merged) in |- *.
+    (* A left tuple counts only where it projects onto the part of [u] on
+     * [k1], and then its partners count at most the right side does at the
+     * part of [u] on [k2]. *)
+    lemma core
+      : forall (t1 : Tuple),
+          Tuple.Covered &s1 t1 ->
+          Nat0.Fast.LessThanOrEqualTo
+            (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+              (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                (fun (t2 : Tuple) .
+                  Nat0.Fast.mul
+                    (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                      (Ordered.equal_to Tuple.compare
+                        (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                          (t1 ++ t2)%list)
+                        &u))
+                    (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                      (Predicate.Comparison Comparator.EqualTo
+                        (Operand.Attribute &a) (Operand.Attribute &b))
+                      (t1 ++ t2)%list))
+                &m2))
+            (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+              (Ordered.equal_to Tuple.compare
+                (Tuple.project (Menge.Sorted.convert.into.list &k1) t1)
+                (Tuple.project (Menge.Sorted.convert.into.list &k1) &u))).
+    { intros t1 ht1.
+      match
+        (Ordered.equal_to Tuple.compare
+          (Tuple.project (Menge.Sorted.convert.into.list &k1) &t1)
+          (Tuple.project (Menge.Sorted.convert.into.list &k1) &u))
+      with | | end |- hq.
+      - lemma pt
+          : forall (t2 : Tuple),
+              Nat0.Fast.LessThanOrEqualTo
+                (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t2
+                  (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                    (fun (t3 : Tuple) .
+                      Nat0.Fast.mul
+                        (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                          (Ordered.equal_to Tuple.compare
+                            (Tuple.project
+                              (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                              (&t1 ++ t3)%list)
+                            &u))
+                        (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                          (Predicate.Comparison Comparator.EqualTo
+                            (Operand.Attribute &a) (Operand.Attribute &b))
+                          (&t1 ++ t3)%list))
+                    &m2))
+                (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t2
+                  (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                    (fun (t3 : Tuple) .
+                      Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Ordered.equal_to Tuple.compare
+                          (Tuple.project (Menge.Sorted.convert.into.list &k2) t3)
+                          (Tuple.project (Menge.Sorted.convert.into.list &k2) &u)))
+                    &m2)).
+        { intro t2.
+          leibniz
+            (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+              Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+              (fun (t3 : Tuple) .
+                Nat0.Fast.mul
+                  (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                    (Ordered.equal_to Tuple.compare
+                      (Tuple.project
+                        (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                        (&t1 ++ t3)%list)
+                      &u))
+                  (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                    (Predicate.Comparison Comparator.EqualTo
+                      (Operand.Attribute &a) (Operand.Attribute &b))
+                    (&t1 ++ t3)%list))
+              &t2 &m2),
+            (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+              Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+              (fun (t3 : Tuple) .
+                Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Ordered.equal_to Tuple.compare
+                    (Tuple.project (Menge.Sorted.convert.into.list &k2) t3)
+                    (Tuple.project (Menge.Sorted.convert.into.list &k2) &u)))
+              &t2 &m2)
+            in |- *.
+          match (&hc2 &t2) with | ht2 | hz2 end.
+          - match
+              (Ordered.equal_to Tuple.compare
+                (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                  (&t1 ++ &t2)%list)
+                &u)
+            with | | end |- he.
+            + let proof e
+                := (modus aequans
+                     (@Ordered.comparison.equality.reflection _ Tuple.compare _ _
+                       (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                         (&t1 ++ &t2)%list)
+                       &u),
+                     &he).
+              match (splitting &s1 &s2 &k1 &k2 &t1 &t2 &u &ht1 &ht2 &hk1 &hk2 &e) with | _ e2 end.
+              leibniz &e2 in |- *.
+              leibniz
+                (modus aequans
+                  (@Ordered.comparison.equality.reflection _ Tuple.compare _ _
+                    (Tuple.project (Menge.Sorted.convert.into.list &k2) &u)
+                    (Tuple.project (Menge.Sorted.convert.into.list &k2) &u)),
+                  (refl _))
+                in |- *.
+              simpl Predicate.indicator in |- *.
+              match
+                (Kleene3.test.true
+                  (Predicate.evaluate
+                    (Predicate.Comparison Comparator.EqualTo
+                      (Operand.Attribute &a) (Operand.Attribute &b))
+                    (&t1 ++ &t2)%list))
+              with | | end |- hx.
+              * ipso (Closure.Reflexive.reflexivity _).
+              * ipso (&bottom _).
+            + ipso (&bottom _).
+          - leibniz &hz2 in |- *.
+            match (Nat0.Fast.multiplication.annihilation
+                    (Nat0.Fast.mul
+                      (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Ordered.equal_to Tuple.compare
+                          (Tuple.project
+                            (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                            (&t1 ++ &t2)%list)
+                          &u))
+                      (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Predicate.Comparison Comparator.EqualTo
+                          (Operand.Attribute &a) (Operand.Attribute &b))
+                        (&t1 ++ &t2)%list))) with | _ z end.
+            leibniz &z in |- *.
+            ipso (&bottom _). }
+        let proof mono
+          := (@Map.Sorted.Annotated.sum.monotonicity _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _
+               Nat0.Fast.LessThanOrEqualTo _ _ (&bottom Nat0.Fast.Zero) &accumulation &pt).
+        let proof sp
+          := (@Map.Sorted.Annotated.pushing.forward.specification _ _ _ _ Tuple.compare _ _
+               Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+               (Tuple.project (Menge.Sorted.convert.into.list &k2)) &m2
+               (Tuple.project (Menge.Sorted.convert.into.list &k2) &u)).
+        leibniz (symm &sp) in &mono.
+        let proof key2' := &key2.
+        simpl Database.Relation.Key in &key2'.
+        simpl Map.Sorted.Annotated.Coincident in &key2'.
+        let proof kw := (&key2' (Tuple.project (Menge.Sorted.convert.into.list &k2) &u)).
+        leibniz
+          (Map.Sorted.Annotated.mapping.specification Nat0.Fast.Zero Nat0.Fast.Zero
+            (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity))
+            (Tuple.project (Menge.Sorted.convert.into.list &k2) &u)
+            (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+              (Tuple.project (Menge.Sorted.convert.into.list &k2)) &m2)
+            &h0)
+          in &kw.
+        simpl Support.indicator in &kw.
+        match
+          (Support.test Nat0.Fast.Zero
+            (Map.Sorted.Annotated.annotation Nat0.Fast.Zero
+              (Tuple.project (Menge.Sorted.convert.into.list &k2) &u)
+              (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+                (Tuple.project (Menge.Sorted.convert.into.list &k2)) &m2)))
+        with | | end |- ht.
+        + simpl Support.iverson in &kw.
+          leibniz &kw in &mono.
+          ipso &mono.
+        + simpl Support.iverson in &kw.
+          leibniz &kw in &mono.
+          leibniz (&null _ &mono) in |- *.
+          ipso (&bottom _).
+      - lemma zz
+          : forall (t2 : Tuple),
+              Nat0.Fast.mul
+                (Nat0.Fast.mul
+                  (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                    (Ordered.equal_to Tuple.compare
+                      (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                        (&t1 ++ t2)%list)
+                      &u))
+                  (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                    (Predicate.Comparison Comparator.EqualTo
+                      (Operand.Attribute &a) (Operand.Attribute &b))
+                    (&t1 ++ t2)%list))
+                (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t2 &m2)
+              = Nat0.Fast.Zero.
+        { intro t2.
+          match (&hc2 &t2) with | ht2 | hz2 end.
+          - match
+              (Ordered.equal_to Tuple.compare
+                (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                  (&t1 ++ &t2)%list)
+                &u)
+            with | | end |- he.
+            + let proof e
+                := (modus aequans
+                     (@Ordered.comparison.equality.reflection _ Tuple.compare _ _
+                       (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                         (&t1 ++ &t2)%list)
+                       &u),
+                     &he).
+              match (splitting &s1 &s2 &k1 &k2 &t1 &t2 &u &ht1 &ht2 &hk1 &hk2 &e) with | e1 _ end.
+              leibniz &e1 in &hq.
+              leibniz
+                (modus aequans
+                  (@Ordered.comparison.equality.reflection _ Tuple.compare _ _
+                    (Tuple.project (Menge.Sorted.convert.into.list &k1) &u)
+                    (Tuple.project (Menge.Sorted.convert.into.list &k1) &u)),
+                  (refl _))
+                in &hq.
+              ex &hq quodlibet.
+            + ipso (refl _).
+          - leibniz &hz2 in |- *.
+            match (Nat0.Fast.multiplication.annihilation
+                    (Nat0.Fast.mul
+                      (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Ordered.equal_to Tuple.compare
+                          (Tuple.project
+                            (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                            (&t1 ++ &t2)%list)
+                          &u))
+                      (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Predicate.Comparison Comparator.EqualTo
+                          (Operand.Attribute &a) (Operand.Attribute &b))
+                        (&t1 ++ &t2)%list))) with | _ z end.
+            ipso &z. }
+        leibniz (&vanished _ &m2 &zz) in |- *.
+        ipso (Closure.Reflexive.reflexivity _). }
+    lemma unpadded
+      : forall (x : Nat0.Fast) (y : Nat0.Fast),
+          Nat0.Fast.LessThanOrEqualTo (Nat0.Fast.add x Nat0.Fast.Zero) y ->
+          Nat0.Fast.LessThanOrEqualTo x y.
+    { intros x y h.
+      match (Nat0.Fast.addition.identity &x) with | _ r end.
+      leibniz &r in &h.
+      ipso &h. }
+    lemma hper
+      : forall (t1 : Tuple),
+          Nat0.Fast.LessThanOrEqualTo
+            (Nat0.Fast.add
+              (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                  (fun (t2 : Tuple) .
+                    Nat0.Fast.mul
+                      (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Ordered.equal_to Tuple.compare
+                          (Tuple.project
+                            (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                            (t1 ++ t2)%list)
+                          &u))
+                      (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Predicate.Comparison Comparator.EqualTo
+                          (Operand.Attribute &a) (Operand.Attribute &b))
+                        (t1 ++ t2)%list))
+                  &m2))
+              Nat0.Fast.Zero)
+            (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+              (Ordered.equal_to Tuple.compare
+                (Tuple.project (Menge.Sorted.convert.into.list &k1) t1)
+                (Tuple.project (Menge.Sorted.convert.into.list &k1) &u)))
+          \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t1 &m1 = Nat0.Fast.Zero.
+    { intro t1.
+      match (&hc1 &t1) with | ht1 | hz1 end.
+      - let proof c := &core &t1 &ht1.
+        match (Nat0.Fast.addition.identity
+                (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                  (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                    (fun (t2 : Tuple) .
+                      Nat0.Fast.mul
+                        (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                          (Ordered.equal_to Tuple.compare
+                            (Tuple.project
+                              (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                              (&t1 ++ t2)%list)
+                            &u))
+                        (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                          (Predicate.Comparison Comparator.EqualTo
+                            (Operand.Attribute &a) (Operand.Attribute &b))
+                          (&t1 ++ t2)%list))
+                    &m2))) with | _ r end.
+        leibniz (symm &r) in &c.
+        ipso (disjoin &c, _).
+      - ipso (disjoin _, &hz1). }
+    let proof mg
+      := (marginalization.left
+           (fun (t : Tuple) .
+              Nat0.Fast.mul
+                (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Ordered.equal_to Tuple.compare
+                    (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2)) t)
+                    &u))
+                (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Predicate.Comparison Comparator.EqualTo
+                    (Operand.Attribute &a) (Operand.Attribute &b)) t))
+           (fun (_ : Tuple) . Nat0.Fast.Zero)
+           (fun (t1 : Tuple) .
+              Ordered.equal_to Tuple.compare
+                (Tuple.project (Menge.Sorted.convert.into.list &k1) t1)
+                (Tuple.project (Menge.Sorted.convert.into.list &k1) &u))
+           &m1 &m2 &hper).
+    lemma z0
+      : forall (k : Tuple),
+          Nat0.Fast.mul ((fun (_ : Tuple) . Nat0.Fast.Zero) k)
+            (Map.Sorted.Annotated.annotation Nat0.Fast.Zero k &m1) = Nat0.Fast.Zero.
+    { intro k.
+      match (Nat0.Fast.multiplication.annihilation
+              (Map.Sorted.Annotated.annotation Nat0.Fast.Zero &k &m1)) with | z _ end.
+      ipso &z. }
+    leibniz (&vanished _ &m1 &z0) in &mg.
+    ipso (&unpadded _ _ &mg).
+  }
+  ipso
+    (bounding (Menge.Sorted.union &k1 &k2) _ &k1 &m1
+      (fun (u : Tuple) . Tuple.project (Menge.Sorted.convert.into.list &k1) u) &key1 &hle).
+Qed.
+
+End joining. (* Multiplicity.joining *)
+
+Module left_joining. (* Multiplicity.left_joining *)
+
+(* A left join on [a = b] keeps a key [k1] of its left side when [b] alone
+ * is a key [k2] of its right side: a tuple of the left side meets at most
+ * one partner, and is kept without a partner only when it meets none, so
+ * the two together count it at most once. The aliases [s1] and [s2] keep
+ * the sides apart, and [k1] names no attribute of the right side.
+ *)
+(* Multiplicity.left_joining.left *)
+Theorem left
+  : forall (s1 : Menge.Sorted Ascii.String.compare) (s2 : Menge.Sorted Ascii.String.compare)
+      (a : Attribute) (b : Attribute) (k1 : Menge.Sorted Attribute.compare)
+      (k2 : Menge.Sorted Attribute.compare)
+      (m1 : Database.Relation.T Nat0.Fast) (m2 : Database.Relation.T Nat0.Fast),
+      (forall (t : Tuple),
+         Tuple.Covered s1 t \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t m1 = Nat0.Fast.Zero) ->
+      (forall (t : Tuple),
+         Tuple.Covered s2 t \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t m2 = Nat0.Fast.Zero) ->
+      Menge.Sorted.test.member (Attribute.alias a) s2 = false ->
+      Menge.Sorted.test.member (Attribute.alias b) s1 = false ->
+      (forall (x : Attribute),
+         Menge.Sorted.convert.into.list k1 contains_member x ->
+         Menge.Sorted.test.member (Attribute.alias x) s2 = false) ->
+      (forall (x : Attribute), Menge.Sorted.convert.into.list k2 contains_member x -> x = b) ->
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) k1 m1 ->
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) k2 m2 ->
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) k1
+        (Database.Relation.left_join Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+          (Nat0.Fast.Positive Nat.Fast.Unity) a b m1 m2).
+Proof.
+  intros s1 s2 a b k1 k2 m1 m2 hc1 hc2 ha hb hk1 hk2 key1 key2.
+  lemma vanished
+    : forall (w : Tuple -> Nat0.Fast) (n : Database.Relation.T Nat0.Fast),
+        (forall (k : Tuple),
+           Nat0.Fast.mul (w k) (Map.Sorted.Annotated.annotation Nat0.Fast.Zero k n)
+           = Nat0.Fast.Zero) ->
+        Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul w n) = Nat0.Fast.Zero.
+  { intros w n hw.
+    lemma c
+      : Map.Sorted.Annotated.Coincident Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul w n) (Map.Sorted.empty Tuple.compare).
+    { simpl Map.Sorted.Annotated.Coincident in |- *.
+      intro k.
+      leibniz (Map.Sorted.Annotated.annotation.emptiness Tuple.compare Nat0.Fast.Zero &k) in |- *.
+      let proof s3
+        := (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+             Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+             &w &k &n).
+      leibniz &s3 in |- *.
+      ipso (&hw &k). }
+    leibniz (@Map.Sorted.Annotated.sum.congruence _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _ _ _ &c)
+      in |- *.
+    ipso (Map.Sorted.Annotated.sum.emptiness Tuple.compare Nat0.Fast.add Nat0.Fast.Zero). }
+  lemma unit
+    : forall (k : Nat0.Fast),
+        Nat0.Fast.LessThanOrEqualTo k (Nat0.Fast.Positive Nat.Fast.Unity) ->
+        k = Nat0.Fast.Zero \/ k = Nat0.Fast.Positive Nat.Fast.Unity.
+  { intros k h.
+    simpl Nat0.Fast.LessThanOrEqualTo, Closure.Reflexive.T in &h.
+    match &h with | z | l end.
+    - ipso (disjoin _, &z).
+    - match &k with | | p end.
+      + ipso (disjoin (refl Nat0.Fast.Zero), _).
+      + simpl Nat0.Fast.LessThan in &l.
+        match &l with | j z end.
+        mutatis mutandis in &z.
+        match (Nat.Fast.convert.into.nat &p) with | | q end.
+        * simpl in &z.
+          congru (fun (x : Nat0) . match x with | Nat0.Zero => Nat.One | Nat0.Positive y => y end),
+            &z |- z'.
+          simpl in &z'.
+          ex &z' quodlibet.
+        * simpl in &z.
+          congru (fun (x : Nat0) . match x with | Nat0.Zero => Nat.One | Nat0.Positive y => y end),
+            &z |- z'.
+          simpl in &z'.
+          ex &z' quodlibet. }
+  lemma hle
+    : forall (u : Tuple),
+        Nat0.Fast.LessThanOrEqualTo
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero u
+            (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+              (Tuple.project (Menge.Sorted.convert.into.list &k1))
+              (Database.Relation.left_join Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+                (Nat0.Fast.Positive Nat.Fast.Unity) &a &b &m1 &m2)))
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero u
+            (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+              (Tuple.project (Menge.Sorted.convert.into.list &k1)) &m1)).
+  { intro u.
+    leibniz (opening (Tuple.project (Menge.Sorted.convert.into.list &k1)) &u &a &b &m1 &m2) in |- *.
+    leibniz
+      (@Map.Sorted.Annotated.pushing.forward.specification _ _ _ _ Tuple.compare _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        (Tuple.project (Menge.Sorted.convert.into.list &k1)) &m1 &u)
+      in |- *.
+    (* Each left tuple: its partners and itself without a partner count
+     * together at most one, and only where it projects onto [u]. *)
+    lemma core
+      : forall (t1 : Tuple),
+          Tuple.Covered &s1 t1 ->
+          Nat0.Fast.LessThanOrEqualTo
+            (Nat0.Fast.add
+              (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                  (fun (t2 : Tuple) .
+                    Nat0.Fast.mul
+                      (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Ordered.equal_to Tuple.compare
+                          (Tuple.project (Menge.Sorted.convert.into.list &k1) (t1 ++ t2)%list) &u))
+                      (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Predicate.Comparison Comparator.EqualTo
+                          (Operand.Attribute &a) (Operand.Attribute &b))
+                        (t1 ++ t2)%list))
+                  &m2))
+              (Nat0.Fast.mul
+                (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Ordered.equal_to Tuple.compare
+                    (Tuple.project (Menge.Sorted.convert.into.list &k1) t1) &u))
+                (Support.complement.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                    (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                      (fun (t2 : Tuple) .
+                        Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                          (Predicate.Comparison Comparator.EqualTo
+                            (Operand.Attribute &a) (Operand.Attribute &b))
+                          (t1 ++ t2)%list)
+                      &m2)))))
+            (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+              (Ordered.equal_to Tuple.compare
+                (Tuple.project (Menge.Sorted.convert.into.list &k1) t1) &u)).
+    { intros t1 ht1.
+      match
+        (Ordered.equal_to Tuple.compare (Tuple.project (Menge.Sorted.convert.into.list &k1) &t1) &u)
+      with | | end |- hq.
+      - lemma ex
+          : forall (t2 : Tuple),
+              Nat0.Fast.mul
+                (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Ordered.equal_to Tuple.compare
+                    (Tuple.project (Menge.Sorted.convert.into.list &k1) (&t1 ++ t2)%list) &u))
+                (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Predicate.Comparison Comparator.EqualTo
+                    (Operand.Attribute &a) (Operand.Attribute &b))
+                  (&t1 ++ t2)%list)
+              = Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Predicate.Comparison Comparator.EqualTo
+                    (Operand.Attribute &a) (Operand.Attribute &b))
+                  (&t1 ++ t2)%list
+              \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t2 &m2 = Nat0.Fast.Zero.
+        { intro t2.
+          match (&hc2 &t2) with | ht2 | hz2 end.
+          - leibniz (separation.left (Menge.Sorted.convert.into.list &k1) &s2 &t1 &t2 &hk1 &ht2)
+              in |- *.
+            leibniz &hq in |- *.
+            match (Nat0.Fast.multiplication.identity
+                    (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                      (Predicate.Comparison Comparator.EqualTo
+                        (Operand.Attribute &a) (Operand.Attribute &b))
+                      (&t1 ++ &t2)%list)) with | l _ end.
+            ipso (disjoin &l, _).
+          - ipso (disjoin _, &hz2). }
+        let proof c
+          := (@Map.Sorted.Annotated.scaling.extensionality _ _ _ _ _
+               Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+               _ _ &m2 &ex).
+        leibniz (@Map.Sorted.Annotated.sum.congruence _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _ _ _
+                   &c) in |- *.
+        let proof pb := partnering.left &s1 &s2 &a &b &k2 &m2 &t1 &ht1 &hc2 &ha &hb &hk2 &key2.
+        match (&unit _ &pb) with | z | o end.
+        + leibniz &z in |- *.
+          ipso (Closure.Reflexive.reflexivity _).
+        + leibniz &o in |- *.
+          ipso (Closure.Reflexive.reflexivity _).
+      - lemma zz
+          : forall (t2 : Tuple),
+              Nat0.Fast.mul
+                (Nat0.Fast.mul
+                  (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                    (Ordered.equal_to Tuple.compare
+                      (Tuple.project (Menge.Sorted.convert.into.list &k1) (&t1 ++ t2)%list) &u))
+                  (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                    (Predicate.Comparison Comparator.EqualTo
+                      (Operand.Attribute &a) (Operand.Attribute &b))
+                    (&t1 ++ t2)%list))
+                (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t2 &m2)
+              = Nat0.Fast.Zero.
+        { intro t2.
+          match (&hc2 &t2) with | ht2 | hz2 end.
+          - leibniz (separation.left (Menge.Sorted.convert.into.list &k1) &s2 &t1 &t2 &hk1 &ht2)
+              in |- *.
+            leibniz &hq in |- *.
+            ipso (refl _).
+          - leibniz &hz2 in |- *.
+            match (Nat0.Fast.multiplication.annihilation
+                    (Nat0.Fast.mul
+                      (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Ordered.equal_to Tuple.compare
+                          (Tuple.project (Menge.Sorted.convert.into.list &k1) (&t1 ++ &t2)%list)
+                          &u))
+                      (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Predicate.Comparison Comparator.EqualTo
+                          (Operand.Attribute &a) (Operand.Attribute &b))
+                        (&t1 ++ &t2)%list))) with | _ z end.
+            ipso &z. }
+        leibniz (&vanished _ &m2 &zz) in |- *.
+        ipso (Closure.Reflexive.reflexivity _). }
+    lemma hper
+      : forall (t1 : Tuple),
+          Nat0.Fast.LessThanOrEqualTo
+            (Nat0.Fast.add
+              (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                  (fun (t2 : Tuple) .
+                    Nat0.Fast.mul
+                      (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Ordered.equal_to Tuple.compare
+                          (Tuple.project (Menge.Sorted.convert.into.list &k1) (t1 ++ t2)%list) &u))
+                      (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Predicate.Comparison Comparator.EqualTo
+                          (Operand.Attribute &a) (Operand.Attribute &b))
+                        (t1 ++ t2)%list))
+                  &m2))
+              (Nat0.Fast.mul
+                (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Ordered.equal_to Tuple.compare
+                    (Tuple.project (Menge.Sorted.convert.into.list &k1) t1) &u))
+                (Support.complement.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                    (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                      (fun (t2 : Tuple) .
+                        Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                          (Predicate.Comparison Comparator.EqualTo
+                            (Operand.Attribute &a) (Operand.Attribute &b))
+                          (t1 ++ t2)%list)
+                      &m2)))))
+            (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+              (Ordered.equal_to Tuple.compare
+                (Tuple.project (Menge.Sorted.convert.into.list &k1) t1) &u))
+          \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t1 &m1 = Nat0.Fast.Zero.
+    { intro t1.
+      match (&hc1 &t1) with | ht1 | hz1 end.
+      - ipso (disjoin (&core &t1 &ht1), _).
+      - ipso (disjoin _, &hz1). }
+    ipso
+      (marginalization.left
+        (fun (t : Tuple) .
+           Nat0.Fast.mul
+             (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+               (Ordered.equal_to Tuple.compare
+                 (Tuple.project (Menge.Sorted.convert.into.list &k1) t) &u))
+             (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+               (Predicate.Comparison Comparator.EqualTo
+                 (Operand.Attribute &a) (Operand.Attribute &b)) t))
+        (fun (t1 : Tuple) .
+           Nat0.Fast.mul
+             (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+               (Ordered.equal_to Tuple.compare
+                 (Tuple.project (Menge.Sorted.convert.into.list &k1) t1) &u))
+             (Support.complement.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+               (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                 (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                   (fun (t2 : Tuple) .
+                     Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                       (Predicate.Comparison Comparator.EqualTo
+                         (Operand.Attribute &a) (Operand.Attribute &b))
+                       (t1 ++ t2)%list)
+                   &m2))))
+        (fun (t1 : Tuple) .
+           Ordered.equal_to Tuple.compare
+             (Tuple.project (Menge.Sorted.convert.into.list &k1) t1) &u)
+        &m1 &m2 &hper).
+  }
+  ipso (bounding &k1 _ &k1 &m1 (fun (u : Tuple) . u) &key1 &hle).
+Qed.
+
+(* A left join on [a = b] has the union of a key [k1] of its left side and
+ * a key [k2] of its right side as a key. A tuple of the join projects onto
+ * [k1] as its left part does and onto [k2] as its right part does; a tuple
+ * of the left side kept without a partner reads [Null] on [k2], and is
+ * kept so only when it meets no partner at all. [k1] names no attribute of
+ * the right side, and [k2] none of the left.
+ *)
+(* Multiplicity.left_joining.union *)
+Theorem union
+  : forall (s1 : Menge.Sorted Ascii.String.compare) (s2 : Menge.Sorted Ascii.String.compare)
+      (a : Attribute) (b : Attribute) (k1 : Menge.Sorted Attribute.compare)
+      (k2 : Menge.Sorted Attribute.compare)
+      (m1 : Database.Relation.T Nat0.Fast) (m2 : Database.Relation.T Nat0.Fast),
+      (forall (t : Tuple),
+         Tuple.Covered s1 t \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t m1 = Nat0.Fast.Zero) ->
+      (forall (t : Tuple),
+         Tuple.Covered s2 t \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t m2 = Nat0.Fast.Zero) ->
+      (forall (x : Attribute),
+         Menge.Sorted.convert.into.list k1 contains_member x ->
+         Menge.Sorted.test.member (Attribute.alias x) s2 = false) ->
+      (forall (x : Attribute),
+         Menge.Sorted.convert.into.list k2 contains_member x ->
+         Menge.Sorted.test.member (Attribute.alias x) s1 = false) ->
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) k1 m1 ->
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) k2 m2 ->
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+        (Menge.Sorted.union k1 k2)
+        (Database.Relation.left_join Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+          (Nat0.Fast.Positive Nat.Fast.Unity) a b m1 m2).
+Proof.
+  intros s1 s2 a b k1 k2 m1 m2 hc1 hc2 hk1 hk2 key1 key2.
+  lemma bottom : forall (n : Nat0.Fast), Nat0.Fast.LessThanOrEqualTo Nat0.Fast.Zero n.
+  { intro n.
+    mutatis mutandis in |- *.
+    ipso (Nat0.order.bottom _). }
+  lemma accumulation
+    : forall (x1 : Nat0.Fast) (x2 : Nat0.Fast) (y1 : Nat0.Fast) (y2 : Nat0.Fast),
+        Nat0.Fast.LessThanOrEqualTo x1 y1 -> Nat0.Fast.LessThanOrEqualTo x2 y2 ->
+        Nat0.Fast.LessThanOrEqualTo (Nat0.Fast.add x1 x2) (Nat0.Fast.add y1 y2).
+  { intros x1 x2 y1 y2 h1 h2.
+    mutatis mutandis in &h1, &h2 |- *.
+    ipso (Nat0.addition.order.accumulation _ _ _ _ &h1 &h2). }
+  lemma null
+    : forall (k : Nat0.Fast), Nat0.Fast.LessThanOrEqualTo k Nat0.Fast.Zero -> k = Nat0.Fast.Zero.
+  { intros k h.
+    simpl Nat0.Fast.LessThanOrEqualTo, Closure.Reflexive.T in &h.
+    match &h with | z | l end.
+    - ipso &z.
+    - simpl Nat0.Fast.LessThan in &l.
+      match &l with | j z end.
+      match (Nat0.Fast.addition.conicality _ _ &z) with | _ w end.
+      ex &w quodlibet. }
+  modus aequans
+    (@Support.indicator.specification _ Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+      (Nat0.Fast.Positive Nat.Fast.Unity) _ _ Nat0.Fast.Zero),
+    (refl Nat0.Fast.Zero) |- h0.
+  lemma vanished
+    : forall (w : Tuple -> Nat0.Fast) (n : Database.Relation.T Nat0.Fast),
+        (forall (k : Tuple),
+           Nat0.Fast.mul (w k) (Map.Sorted.Annotated.annotation Nat0.Fast.Zero k n)
+           = Nat0.Fast.Zero) ->
+        Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul w n) = Nat0.Fast.Zero.
+  { intros w n hw.
+    lemma c
+      : Map.Sorted.Annotated.Coincident Nat0.Fast.Zero
+          (Map.Sorted.Annotated.scale Nat0.Fast.mul w n) (Map.Sorted.empty Tuple.compare).
+    { simpl Map.Sorted.Annotated.Coincident in |- *.
+      intro k.
+      leibniz (Map.Sorted.Annotated.annotation.emptiness Tuple.compare Nat0.Fast.Zero &k) in |- *.
+      let proof s3
+        := (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+             Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+             &w &k &n).
+      leibniz &s3 in |- *.
+      ipso (&hw &k). }
+    leibniz (@Map.Sorted.Annotated.sum.congruence _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _ _ _ &c)
+      in |- *.
+    ipso (Map.Sorted.Annotated.sum.emptiness Tuple.compare Nat0.Fast.add Nat0.Fast.Zero). }
+  lemma sub1
+    : forall (x : Attribute),
+        Menge.Sorted.convert.into.list &k1 contains_member x ->
+        Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2) contains_member x.
+  { intros x hx.
+    modus aequans (Menge.Sorted.conversion.membership _ _), &hx |- hm.
+    modus aequans (Menge.Sorted.union.membership _ _ _), (disjoin &hm, _) |- hu.
+    modus aequans (Menge.Sorted.conversion.membership _ _), &hu |- g.
+    ipso &g. }
+  lemma hle
+    : forall (u : Tuple),
+        Nat0.Fast.LessThanOrEqualTo
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero u
+            (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+              (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2)))
+              (Database.Relation.left_join Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+                (Nat0.Fast.Positive Nat.Fast.Unity) &a &b &m1 &m2)))
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero
+            (Tuple.project (Menge.Sorted.convert.into.list &k1) u)
+            (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+              (Tuple.project (Menge.Sorted.convert.into.list &k1)) &m1)).
+  { intro u.
+    leibniz
+      (opening (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2)))
+        &u &a &b &m1 &m2)
+      in |- *.
+    leibniz
+      (@Map.Sorted.Annotated.pushing.forward.specification _ _ _ _ Tuple.compare _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        (Tuple.project (Menge.Sorted.convert.into.list &k1)) &m1
+        (Tuple.project (Menge.Sorted.convert.into.list &k1) &u))
+      in |- *.
+    lemma core
+      : forall (t1 : Tuple),
+          Tuple.Covered &s1 t1 ->
+          Nat0.Fast.LessThanOrEqualTo
+            (Nat0.Fast.add
+              (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                  (fun (t2 : Tuple) .
+                    Nat0.Fast.mul
+                      (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Ordered.equal_to Tuple.compare
+                          (Tuple.project
+                            (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                            (t1 ++ t2)%list)
+                          &u))
+                      (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Predicate.Comparison Comparator.EqualTo
+                          (Operand.Attribute &a) (Operand.Attribute &b))
+                        (t1 ++ t2)%list))
+                  &m2))
+              (Nat0.Fast.mul
+                (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Ordered.equal_to Tuple.compare
+                    (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2)) t1)
+                    &u))
+                (Support.complement.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                    (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                      (fun (t2 : Tuple) .
+                        Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                          (Predicate.Comparison Comparator.EqualTo
+                            (Operand.Attribute &a) (Operand.Attribute &b))
+                          (t1 ++ t2)%list)
+                      &m2)))))
+            (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+              (Ordered.equal_to Tuple.compare
+                (Tuple.project (Menge.Sorted.convert.into.list &k1) t1)
+                (Tuple.project (Menge.Sorted.convert.into.list &k1) &u))).
+    { intros t1 ht1.
+      match
+        (Ordered.equal_to Tuple.compare
+          (Tuple.project (Menge.Sorted.convert.into.list &k1) &t1)
+          (Tuple.project (Menge.Sorted.convert.into.list &k1) &u))
+      with | | end |- hq.
+      - (* The join part is below what the right side counts at the part of
+         * [u] on [k2], and below the partners of [t1]. *)
+        lemma sb1
+          : Nat0.Fast.LessThanOrEqualTo
+              (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                  (fun (t2 : Tuple) .
+                    Nat0.Fast.mul
+                      (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Ordered.equal_to Tuple.compare
+                          (Tuple.project
+                            (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                            (&t1 ++ t2)%list)
+                          &u))
+                      (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Predicate.Comparison Comparator.EqualTo
+                          (Operand.Attribute &a) (Operand.Attribute &b))
+                        (&t1 ++ t2)%list))
+                  &m2))
+              (Nat0.Fast.Positive Nat.Fast.Unity).
+        { lemma pt
+            : forall (t2 : Tuple),
+                Nat0.Fast.LessThanOrEqualTo
+                  (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t2
+                    (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                      (fun (t3 : Tuple) .
+                        Nat0.Fast.mul
+                          (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                            (Ordered.equal_to Tuple.compare
+                              (Tuple.project
+                                (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                                (&t1 ++ t3)%list)
+                              &u))
+                          (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                            (Predicate.Comparison Comparator.EqualTo
+                              (Operand.Attribute &a) (Operand.Attribute &b))
+                            (&t1 ++ t3)%list))
+                      &m2))
+                  (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t2
+                    (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                      (fun (t3 : Tuple) .
+                        Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                          (Ordered.equal_to Tuple.compare
+                            (Tuple.project (Menge.Sorted.convert.into.list &k2) t3)
+                            (Tuple.project (Menge.Sorted.convert.into.list &k2) &u)))
+                      &m2)).
+          { intro t2.
+            leibniz
+              (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+                Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+                (fun (t3 : Tuple) .
+                  Nat0.Fast.mul
+                    (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                      (Ordered.equal_to Tuple.compare
+                        (Tuple.project
+                          (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                          (&t1 ++ t3)%list)
+                        &u))
+                    (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                      (Predicate.Comparison Comparator.EqualTo
+                        (Operand.Attribute &a) (Operand.Attribute &b))
+                      (&t1 ++ t3)%list))
+                &t2 &m2),
+              (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+                Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+                (fun (t3 : Tuple) .
+                  Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                    (Ordered.equal_to Tuple.compare
+                      (Tuple.project (Menge.Sorted.convert.into.list &k2) t3)
+                      (Tuple.project (Menge.Sorted.convert.into.list &k2) &u)))
+                &t2 &m2)
+              in |- *.
+            match (&hc2 &t2) with | ht2 | hz2 end.
+            - match
+                (Ordered.equal_to Tuple.compare
+                  (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                    (&t1 ++ &t2)%list)
+                  &u)
+              with | | end |- he.
+              + let proof e
+                  := (modus aequans
+                       (@Ordered.comparison.equality.reflection _ Tuple.compare _ _
+                         (Tuple.project
+                           (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                           (&t1 ++ &t2)%list)
+                         &u),
+                       &he).
+                match (splitting &s1 &s2 &k1 &k2 &t1 &t2 &u &ht1 &ht2 &hk1 &hk2 &e) with
+                | _ e2 end.
+                leibniz &e2 in |- *.
+                leibniz
+                  (modus aequans
+                    (@Ordered.comparison.equality.reflection _ Tuple.compare _ _
+                      (Tuple.project (Menge.Sorted.convert.into.list &k2) &u)
+                      (Tuple.project (Menge.Sorted.convert.into.list &k2) &u)),
+                    (refl _))
+                  in |- *.
+                simpl Predicate.indicator in |- *.
+                match
+                  (Kleene3.test.true
+                    (Predicate.evaluate
+                      (Predicate.Comparison Comparator.EqualTo
+                        (Operand.Attribute &a) (Operand.Attribute &b))
+                      (&t1 ++ &t2)%list))
+                with | | end |- hx.
+                * ipso (Closure.Reflexive.reflexivity _).
+                * ipso (&bottom _).
+              + ipso (&bottom _).
+            - leibniz &hz2 in |- *.
+              match (Nat0.Fast.multiplication.annihilation
+                      (Nat0.Fast.mul
+                        (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                          (Ordered.equal_to Tuple.compare
+                            (Tuple.project
+                              (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                              (&t1 ++ &t2)%list)
+                            &u))
+                        (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                          (Predicate.Comparison Comparator.EqualTo
+                            (Operand.Attribute &a) (Operand.Attribute &b))
+                          (&t1 ++ &t2)%list))) with | _ z end.
+              leibniz &z in |- *.
+              ipso (&bottom _). }
+          let proof mono
+            := (@Map.Sorted.Annotated.sum.monotonicity _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _
+                 Nat0.Fast.LessThanOrEqualTo _ _ (&bottom Nat0.Fast.Zero) &accumulation &pt).
+          let proof sp
+            := (@Map.Sorted.Annotated.pushing.forward.specification _ _ _ _ Tuple.compare _ _
+                 Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+                 (Tuple.project (Menge.Sorted.convert.into.list &k2)) &m2
+                 (Tuple.project (Menge.Sorted.convert.into.list &k2) &u)).
+          leibniz (symm &sp) in &mono.
+          let proof key2' := &key2.
+          simpl Database.Relation.Key in &key2'.
+          simpl Map.Sorted.Annotated.Coincident in &key2'.
+          let proof kw := (&key2' (Tuple.project (Menge.Sorted.convert.into.list &k2) &u)).
+          leibniz
+            (Map.Sorted.Annotated.mapping.specification Nat0.Fast.Zero Nat0.Fast.Zero
+              (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity))
+              (Tuple.project (Menge.Sorted.convert.into.list &k2) &u)
+              (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+                (Tuple.project (Menge.Sorted.convert.into.list &k2)) &m2)
+              &h0)
+            in &kw.
+          simpl Support.indicator in &kw.
+          match
+            (Support.test Nat0.Fast.Zero
+              (Map.Sorted.Annotated.annotation Nat0.Fast.Zero
+                (Tuple.project (Menge.Sorted.convert.into.list &k2) &u)
+                (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+                  (Tuple.project (Menge.Sorted.convert.into.list &k2)) &m2)))
+          with | | end |- ht.
+          + simpl Support.iverson in &kw.
+            leibniz &kw in &mono.
+            ipso &mono.
+          + simpl Support.iverson in &kw.
+            leibniz &kw in &mono.
+            leibniz (&null _ &mono) in |- *.
+            ipso (&bottom _). }
+        lemma sb2
+          : Nat0.Fast.LessThanOrEqualTo
+              (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                  (fun (t2 : Tuple) .
+                    Nat0.Fast.mul
+                      (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Ordered.equal_to Tuple.compare
+                          (Tuple.project
+                            (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                            (&t1 ++ t2)%list)
+                          &u))
+                      (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Predicate.Comparison Comparator.EqualTo
+                          (Operand.Attribute &a) (Operand.Attribute &b))
+                        (&t1 ++ t2)%list))
+                  &m2))
+              (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                  (fun (t2 : Tuple) .
+                    Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                      (Predicate.Comparison Comparator.EqualTo
+                        (Operand.Attribute &a) (Operand.Attribute &b))
+                      (&t1 ++ t2)%list)
+                  &m2)).
+        { lemma pt
+            : forall (t2 : Tuple),
+                Nat0.Fast.LessThanOrEqualTo
+                  (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t2
+                    (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                      (fun (t3 : Tuple) .
+                        Nat0.Fast.mul
+                          (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                            (Ordered.equal_to Tuple.compare
+                              (Tuple.project
+                                (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                                (&t1 ++ t3)%list)
+                              &u))
+                          (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                            (Predicate.Comparison Comparator.EqualTo
+                              (Operand.Attribute &a) (Operand.Attribute &b))
+                            (&t1 ++ t3)%list))
+                      &m2))
+                  (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t2
+                    (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                      (fun (t3 : Tuple) .
+                        Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                          (Predicate.Comparison Comparator.EqualTo
+                            (Operand.Attribute &a) (Operand.Attribute &b))
+                          (&t1 ++ t3)%list)
+                      &m2)).
+          { intro t2.
+            leibniz
+              (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+                Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+                (fun (t3 : Tuple) .
+                  Nat0.Fast.mul
+                    (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                      (Ordered.equal_to Tuple.compare
+                        (Tuple.project
+                          (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                          (&t1 ++ t3)%list)
+                        &u))
+                    (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                      (Predicate.Comparison Comparator.EqualTo
+                        (Operand.Attribute &a) (Operand.Attribute &b))
+                      (&t1 ++ t3)%list))
+                &t2 &m2),
+              (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+                Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+                (fun (t3 : Tuple) .
+                  Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                    (Predicate.Comparison Comparator.EqualTo
+                      (Operand.Attribute &a) (Operand.Attribute &b))
+                    (&t1 ++ t3)%list)
+                &t2 &m2)
+              in |- *.
+            lemma gen
+              : forall (bb : Bool) (x : Nat0.Fast) (n : Nat0.Fast),
+                  Nat0.Fast.LessThanOrEqualTo
+                    (Nat0.Fast.mul
+                      (Nat0.Fast.mul
+                        (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) bb) x)
+                      n)
+                    (Nat0.Fast.mul x n).
+            { intros bb x n.
+              match &bb with | | end.
+              - simpl Support.iverson in |- *.
+                match (Nat0.Fast.multiplication.identity &x) with | l _ end.
+                leibniz &l in |- *.
+                ipso (Closure.Reflexive.reflexivity _).
+              - ipso (&bottom _). }
+            ipso (&gen _ _ _). }
+          ipso
+            (@Map.Sorted.Annotated.sum.monotonicity _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _
+              Nat0.Fast.LessThanOrEqualTo _ _ (&bottom Nat0.Fast.Zero) &accumulation &pt). }
+        simpl Support.complement.indicator in |- *.
+        match
+          (Support.test Nat0.Fast.Zero
+            (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+              (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                (fun (t2 : Tuple) .
+                  Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                    (Predicate.Comparison Comparator.EqualTo
+                      (Operand.Attribute &a) (Operand.Attribute &b))
+                    (&t1 ++ t2)%list)
+                &m2)))
+        with | | end |- hp.
+        + (* Partners: no unmatched copy of [t1]. *)
+          lemma fin
+            : Nat0.Fast.LessThanOrEqualTo
+                (Nat0.Fast.add
+                  (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                    (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                      (fun (t2 : Tuple) .
+                        Nat0.Fast.mul
+                          (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                            (Ordered.equal_to Tuple.compare
+                              (Tuple.project
+                                (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                                (&t1 ++ t2)%list)
+                              &u))
+                          (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                            (Predicate.Comparison Comparator.EqualTo
+                              (Operand.Attribute &a) (Operand.Attribute &b))
+                            (&t1 ++ t2)%list))
+                      &m2))
+                  Nat0.Fast.Zero)
+                (Nat0.Fast.Positive Nat.Fast.Unity).
+          { match (Nat0.Fast.addition.identity
+                    (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                      (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                        (fun (t2 : Tuple) .
+                          Nat0.Fast.mul
+                            (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                              (Ordered.equal_to Tuple.compare
+                                (Tuple.project
+                                  (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                                  (&t1 ++ t2)%list)
+                                &u))
+                            (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                              (Predicate.Comparison Comparator.EqualTo
+                                (Operand.Attribute &a) (Operand.Attribute &b))
+                              (&t1 ++ t2)%list))
+                        &m2))) with | _ r end.
+            leibniz &r in |- *.
+            ipso &sb1. }
+          match
+            (Ordered.equal_to Tuple.compare
+              (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2)) &t1) &u)
+          with | | end |- hi.
+          * ipso &fin.
+          * ipso &fin.
+        + (* No partner: the join part is zero. *)
+          modus aequans (Support.testing.refutation _ _), &hp |- hz.
+          leibniz &hz in &sb2.
+          leibniz (&null _ &sb2) in |- *.
+          match
+            (Ordered.equal_to Tuple.compare
+              (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2)) &t1) &u)
+          with | | end |- hi.
+          * ipso (Closure.Reflexive.reflexivity _).
+          * ipso (&bottom _).
+      - lemma zz
+          : forall (t2 : Tuple),
+              Nat0.Fast.mul
+                (Nat0.Fast.mul
+                  (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                    (Ordered.equal_to Tuple.compare
+                      (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                        (&t1 ++ t2)%list)
+                      &u))
+                  (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                    (Predicate.Comparison Comparator.EqualTo
+                      (Operand.Attribute &a) (Operand.Attribute &b))
+                    (&t1 ++ t2)%list))
+                (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t2 &m2)
+              = Nat0.Fast.Zero.
+        { intro t2.
+          match (&hc2 &t2) with | ht2 | hz2 end.
+          - match
+              (Ordered.equal_to Tuple.compare
+                (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                  (&t1 ++ &t2)%list)
+                &u)
+            with | | end |- he.
+            + let proof e
+                := (modus aequans
+                     (@Ordered.comparison.equality.reflection _ Tuple.compare _ _
+                       (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                         (&t1 ++ &t2)%list)
+                       &u),
+                     &he).
+              match (splitting &s1 &s2 &k1 &k2 &t1 &t2 &u &ht1 &ht2 &hk1 &hk2 &e) with | e1 _ end.
+              leibniz &e1 in &hq.
+              leibniz
+                (modus aequans
+                  (@Ordered.comparison.equality.reflection _ Tuple.compare _ _
+                    (Tuple.project (Menge.Sorted.convert.into.list &k1) &u)
+                    (Tuple.project (Menge.Sorted.convert.into.list &k1) &u)),
+                  (refl _))
+                in &hq.
+              ex &hq quodlibet.
+            + ipso (refl _).
+          - leibniz &hz2 in |- *.
+            match (Nat0.Fast.multiplication.annihilation
+                    (Nat0.Fast.mul
+                      (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Ordered.equal_to Tuple.compare
+                          (Tuple.project
+                            (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                            (&t1 ++ &t2)%list)
+                          &u))
+                      (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Predicate.Comparison Comparator.EqualTo
+                          (Operand.Attribute &a) (Operand.Attribute &b))
+                        (&t1 ++ &t2)%list))) with | _ z end.
+            ipso &z. }
+        leibniz (&vanished _ &m2 &zz) in |- *.
+        (* [t1] itself does not project onto [u], since its part on [k1]
+         * differs from that of [u]. *)
+        match
+          (Ordered.equal_to Tuple.compare
+            (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2)) &t1) &u)
+        with | | end |- hi.
+        + let proof e
+            := (modus aequans
+                 (@Ordered.comparison.equality.reflection _ Tuple.compare _ _
+                   (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2)) &t1)
+                   &u),
+                 &hi).
+          let proof r := restriction _ _ &t1 &sub1.
+          leibniz &e in &r.
+          leibniz &r in &hq.
+          leibniz
+            (modus aequans
+              (@Ordered.comparison.equality.reflection _ Tuple.compare _ _
+                (Tuple.project (Menge.Sorted.convert.into.list &k1) &t1)
+                (Tuple.project (Menge.Sorted.convert.into.list &k1) &t1)),
+              (refl _))
+            in &hq.
+          ex &hq quodlibet.
+        + ipso (Closure.Reflexive.reflexivity _). }
+    lemma hper
+      : forall (t1 : Tuple),
+          Nat0.Fast.LessThanOrEqualTo
+            (Nat0.Fast.add
+              (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                  (fun (t2 : Tuple) .
+                    Nat0.Fast.mul
+                      (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Ordered.equal_to Tuple.compare
+                          (Tuple.project
+                            (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2))
+                            (t1 ++ t2)%list)
+                          &u))
+                      (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                        (Predicate.Comparison Comparator.EqualTo
+                          (Operand.Attribute &a) (Operand.Attribute &b))
+                        (t1 ++ t2)%list))
+                  &m2))
+              (Nat0.Fast.mul
+                (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Ordered.equal_to Tuple.compare
+                    (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2)) t1)
+                    &u))
+                (Support.complement.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                    (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                      (fun (t2 : Tuple) .
+                        Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                          (Predicate.Comparison Comparator.EqualTo
+                            (Operand.Attribute &a) (Operand.Attribute &b))
+                          (t1 ++ t2)%list)
+                      &m2)))))
+            (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+              (Ordered.equal_to Tuple.compare
+                (Tuple.project (Menge.Sorted.convert.into.list &k1) t1)
+                (Tuple.project (Menge.Sorted.convert.into.list &k1) &u)))
+          \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t1 &m1 = Nat0.Fast.Zero.
+    { intro t1.
+      match (&hc1 &t1) with | ht1 | hz1 end.
+      - ipso (disjoin (&core &t1 &ht1), _).
+      - ipso (disjoin _, &hz1). }
+    ipso
+      (marginalization.left
+        (fun (t : Tuple) .
+           Nat0.Fast.mul
+             (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+               (Ordered.equal_to Tuple.compare
+                 (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2)) t)
+                 &u))
+             (Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+               (Predicate.Comparison Comparator.EqualTo
+                 (Operand.Attribute &a) (Operand.Attribute &b)) t))
+        (fun (t1 : Tuple) .
+           Nat0.Fast.mul
+             (Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+               (Ordered.equal_to Tuple.compare
+                 (Tuple.project (Menge.Sorted.convert.into.list (Menge.Sorted.union &k1 &k2)) t1)
+                 &u))
+             (Support.complement.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+               (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                 (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                   (fun (t2 : Tuple) .
+                     Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                       (Predicate.Comparison Comparator.EqualTo
+                         (Operand.Attribute &a) (Operand.Attribute &b))
+                       (t1 ++ t2)%list)
+                   &m2))))
+        (fun (t1 : Tuple) .
+           Ordered.equal_to Tuple.compare
+             (Tuple.project (Menge.Sorted.convert.into.list &k1) t1)
+             (Tuple.project (Menge.Sorted.convert.into.list &k1) &u))
+        &m1 &m2 &hper).
+  }
+  ipso
+    (bounding (Menge.Sorted.union &k1 &k2) _ &k1 &m1
+      (fun (u : Tuple) . Tuple.project (Menge.Sorted.convert.into.list &k1) u) &key1 &hle).
+Qed.
+
+End left_joining. (* Multiplicity.left_joining *)
+
+(* Weighting a relation by zero or one lowers every count: each count is
+ * kept or set to zero. A filter and a semijoin weight so.
+ *)
+(* Multiplicity.lowering *)
+Theorem lowering
+  : forall (w : Tuple -> Nat0.Fast) (m : Database.Relation.T Nat0.Fast),
+      (forall (t : Tuple), w t = Nat0.Fast.Zero \/ w t = Nat0.Fast.Positive Nat.Fast.Unity) ->
+      forall (t : Tuple),
+        Nat0.Fast.LessThanOrEqualTo
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul w m))
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t m).
+Proof.
+  intros w m hw t.
+  leibniz
+    (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+      Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+      &w &t &m)
+    in |- *.
+  match (&hw &t) with | z | o end.
+  - leibniz &z in |- *.
+    mutatis mutandis in |- *.
+    ipso (Nat0.order.bottom _).
+  - leibniz &o in |- *.
+    match (Nat0.Fast.multiplication.identity (Map.Sorted.Annotated.annotation Nat0.Fast.Zero &t &m))
+    with | l _ end.
+    leibniz &l in |- *.
+    ipso (Closure.Reflexive.reflexivity _).
+Qed.
+
+(* The indicator of a relation counts each tuple at most as often as the
+ * relation does: once where the relation holds it, and zero elsewhere.
+ * [Distinct] gives such a relation.
+ *)
+(* Multiplicity.indication *)
+Theorem indication
+  : forall (m : Database.Relation.T Nat0.Fast) (t : Tuple),
+      Nat0.Fast.LessThanOrEqualTo
+        (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t
+          (Map.Sorted.Annotated.map
+            (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) m))
+        (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t m).
+Proof.
+  intros m t.
+  modus aequans
+    (@Support.indicator.specification _ Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+      (Nat0.Fast.Positive Nat.Fast.Unity) _ _ Nat0.Fast.Zero),
+    (refl Nat0.Fast.Zero) |- h0.
+  leibniz
+    (Map.Sorted.Annotated.mapping.specification Nat0.Fast.Zero Nat0.Fast.Zero
+      (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) &t &m &h0)
+    in |- *.
+  simpl Support.indicator in |- *.
+  match
+    (Support.test Nat0.Fast.Zero (Map.Sorted.Annotated.annotation Nat0.Fast.Zero &t &m))
+  with | | end |- ht.
+  - lemma pos
+      : forall (x : Nat0.Fast),
+          ~ (x = Nat0.Fast.Zero) ->
+          Nat0.Fast.LessThanOrEqualTo (Nat0.Fast.Positive Nat.Fast.Unity) x.
+    { intros x hn.
+      match &x with | | p end.
+      - ex (&hn (refl Nat0.Fast.Zero)) quodlibet.
+      - mutatis mutandis in |- *.
+        ipso (Nat0.order.succession _ _ (Nat0.positive.order.positivity _)). }
+    modus aequans (Support.testing.reflection _ _), &ht |- hn.
+    ipso (&pos _ &hn).
+  - modus aequans (Support.testing.refutation _ _), &ht |- hz.
+    leibniz &hz in |- *.
+    ipso (Closure.Reflexive.reflexivity _).
+Qed.
+
+(* Every key that [keys] gives an expression is a key of what the
+ * expression evaluates to, on every database that fits the signature [s]
+ * and whose records are under the name of their relation, as long as the
+ * expression is separated. By induction over the expression, each rule of
+ * [keys] by its own law: a scan by [renaming]; a filter and a semijoin by
+ * [domination] and [lowering]; a join by [joining]; an aggregate by
+ * [aggregation]; a projection by [projection]; [Distinct] by
+ * [distinction], or by [domination] and [indication]; a left join by
+ * [left_joining].
+ *)
+(* Multiplicity.soundness *)
+Theorem soundness
+  : forall (s : Signature) (d : Database Nat0.Fast) (e : Expression)
+      (k : Menge.Sorted Attribute.compare),
+      Database.Fits Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) s d ->
+      Database.Aliased Nat0.Fast.Zero d ->
+      test.separated e = true ->
+      keys s e contains_member k ->
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) k
+        (Expression.evaluate Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+          (Nat0.Fast.Positive Nat.Fast.Unity) Aggregation.evaluate d e).
+Proof.
+  intros s d e.
+  lemma parts
+    : forall (x1 : Bool) (x2 : Bool) (x3 : Bool) (x4 : Bool) (x5 : Bool),
+        (x1 && x2 && x3 && x4 && x5)%bool = true ->
+        x1 = true /\ x2 = true /\ x3 = true /\ x4 = true /\ x5 = true.
+  { intros x1 x2 x3 x4 x5 h.
+    modus aequans (Bool.conjunction.truth.specification _ _), &h |- h1.
+    match &h1 with | h1' g5 end.
+    modus aequans (Bool.conjunction.truth.specification _ _), &h1' |- h2.
+    match &h2 with | h2' g4 end.
+    modus aequans (Bool.conjunction.truth.specification _ _), &h2' |- h3.
+    match &h3 with | h3' g3 end.
+    modus aequans (Bool.conjunction.truth.specification _ _), &h3' |- h4.
+    match &h4 with | g1 g2 end.
+    ipso (conjoin &g1, (conjoin &g2, (conjoin &g3, (conjoin &g4, &g5)))). }
+  lemma neg : forall (x : Bool), Bool.negate x = true -> x = false.
+  { intros x h.
+    match &x with | | end.
+    - simpl in &h.
+      ex &h quodlibet.
+    - ipso (refl _). }
+  lemma apart
+    : forall (s1 : Menge.Sorted Ascii.String.compare) (s2 : Menge.Sorted Ascii.String.compare),
+        Menge.Sorted.test.included (Menge.Sorted.intersection s1 s2)
+          (Menge.Sorted.empty Ascii.String.compare) = true ->
+        forall (y : Ascii.String),
+          Menge.Sorted.test.member y s1 = true -> Menge.Sorted.test.member y s2 = false.
+  { intros s1 s2 hi y hy.
+    match (Menge.Sorted.test.member &y &s2) with | | end |- hy2.
+    - modus aequans (Menge.Sorted.intersection.membership _ _ _), (conjoin &hy, &hy2) |- hm.
+      modus aequans (Menge.Sorted.inclusion.reflection _ _), &hi |- hr.
+      let proof he := &hr &y &hm.
+      leibniz (Menge.Sorted.emptiness Ascii.String.compare &y) in &he.
+      ex &he quodlibet.
+    - ipso (refl _). }
+  lemma apart'
+    : forall (s1 : Menge.Sorted Ascii.String.compare) (s2 : Menge.Sorted Ascii.String.compare),
+        Menge.Sorted.test.included (Menge.Sorted.intersection s1 s2)
+          (Menge.Sorted.empty Ascii.String.compare) = true ->
+        forall (y : Ascii.String),
+          Menge.Sorted.test.member y s2 = true -> Menge.Sorted.test.member y s1 = false.
+  { intros s1 s2 hi y hy.
+    match (Menge.Sorted.test.member &y &s1) with | | end |- hy1.
+    - let proof c := &apart &s1 &s2 &hi &y &hy1.
+      leibniz &c in &hy.
+      ex &hy quodlibet.
+    - ipso (refl _). }
+  lemma one
+    : forall (c : Menge.Sorted Attribute.compare) (x0 : Attribute),
+        Menge.Sorted.test.included c
+          (Menge.Sorted.insert x0 (Menge.Sorted.empty Attribute.compare)) = true ->
+        forall (x : Attribute), Menge.Sorted.convert.into.list c contains_member x -> x = x0.
+  { intros c x0 hi x hx.
+    modus aequans (Menge.Sorted.conversion.membership _ _), &hx |- hm.
+    modus aequans (Menge.Sorted.inclusion.reflection _ _), &hi |- hr.
+    let proof hm' := &hr &x &hm.
+    modus aequans (Menge.Sorted.insertion.membership _ _ _), &hm' |- hd.
+    match &hd with | e0 | f end.
+    - ipso &e0.
+    - leibniz (Menge.Sorted.emptiness Attribute.compare &x) in &f.
+      ex &f quodlibet. }
+  match &e with
+  | Scan r a
+  | Filter p (e' by IH)
+  | Join a b (e1 by IH1) (e2 by IH2)
+  | Aggregate ks gs (e' by IH)
+  | Project c (e' by IH)
+  | Distinct (e' by IH)
+  | SemiJoin a b (e1 by IH1) (e2 by IH2)
+  | LeftJoin a b (e1 by IH1) (e2 by IH2)
+  end per Expression.induction.
+  - intros k hf hal hsp hk.
+    simpl keys in &hk.
+    match (Signature.find &r &s) with | | rel end |- ef.
+    + simpl in &hk.
+      ex &hk quodlibet.
+    + match (Signature.Relation.key &rel) with | | c end |- ec.
+      * simpl in &hk.
+        ex &hk quodlibet.
+      * lemma ek
+          : k = Menge.Sorted.insert (Product.introduction &a &c) (Menge.Sorted.empty Attribute.compare)
+            \/ Falsum.
+        { ipso &hk. }
+        match &ek with | ek' | f end.
+        -- leibniz &ek' in |- *.
+           ipso (renaming &r &a &c (&d &r) (&hal &r) (&hf &r &rel &c &ef &ec)).
+        -- ex &f quodlibet.
+  - intros k hf hal hsp hk.
+    lemma hw
+      : forall (t : Tuple),
+          Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) &p t = Nat0.Fast.Zero
+          \/ Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) &p t
+             = Nat0.Fast.Positive Nat.Fast.Unity.
+    { intro t.
+      simpl Predicate.indicator in |- *.
+      match (Kleene3.test.true (Predicate.evaluate &p &t)) with | | end.
+      - ipso (disjoin _, (refl _)).
+      - ipso (disjoin (refl _), _). }
+    ipso (domination &k _ _ (lowering _ _ &hw) (&IH &k &hf &hal &hsp &hk)).
+  - intros k hf hal hsp hk.
+    match (&parts _ _ _ _ _ &hsp) with | sep1 g2 end.
+    match &g2 with | sep2 g3 end.
+    match &g3 with | hinc g4 end.
+    match &g4 with | hna hnb end.
+    let proof ha := &neg _ &hna.
+    let proof hb := &neg _ &hnb.
+    let proof hc1 := aliases.coverage &d &e1.
+    let proof hc2 := aliases.coverage &d &e2.
+    lemma cover1
+      : forall (k1 : Menge.Sorted Attribute.compare),
+          keys &s &e1 contains_member k1 ->
+          forall (x : Attribute),
+            Menge.Sorted.convert.into.list k1 contains_member x ->
+            Menge.Sorted.test.member (Attribute.alias x) (aliases &e2) = false.
+    { intros k1 hk1 x hx.
+      modus aequans (Menge.Sorted.conversion.membership _ _), &hx |- hm.
+      ipso (&apart _ _ &hinc _ (keys.coverage &s &e1 &k1 &x &hk1 &hm)). }
+    lemma cover2
+      : forall (k2 : Menge.Sorted Attribute.compare),
+          keys &s &e2 contains_member k2 ->
+          forall (x : Attribute),
+            Menge.Sorted.convert.into.list k2 contains_member x ->
+            Menge.Sorted.test.member (Attribute.alias x) (aliases &e1) = false.
+    { intros k2 hk2 x hx.
+      modus aequans (Menge.Sorted.conversion.membership _ _), &hx |- hm.
+      ipso (&apart' _ _ &hinc _ (keys.coverage &s &e2 &k2 &x &hk2 &hm)). }
+    lemma hk'
+      : ((match List.filter
+                 (fun (key : Menge.Sorted Attribute.compare) .
+                    Menge.Sorted.test.included key
+                      (Menge.Sorted.insert &b (Menge.Sorted.empty Attribute.compare)))
+                 (keys &s &e2) with
+          | List.Nil => List.Nil
+          | List.Cons _ _ => keys &s &e1
+          end)
+         ++ List.bind (keys &s &e1)
+              (fun (key1 : Menge.Sorted Attribute.compare) .
+                 List.map (fun (key2 : Menge.Sorted Attribute.compare) . Menge.Sorted.union key1 key2)
+                   (keys &s &e2))
+         ++ (match List.filter
+                    (fun (key : Menge.Sorted Attribute.compare) .
+                       Menge.Sorted.test.included key
+                         (Menge.Sorted.insert &a (Menge.Sorted.empty Attribute.compare)))
+                    (keys &s &e1) with
+             | List.Nil => List.Nil
+             | List.Cons _ _ => keys &s &e2
+             end))%list contains_member k.
+    { ipso &hk. }
+    modus aequans (List.membership.distributivity.over.concatenation _ _ _), &hk' |- hk1.
+    match &hk1 with | hA | hBC end.
+    + match
+        (List.filter
+          (fun (key : Menge.Sorted Attribute.compare) .
+             Menge.Sorted.test.included key
+               (Menge.Sorted.insert &b (Menge.Sorted.empty Attribute.compare)))
+          (keys &s &e2))
+      with | | k2 rest end |- ef.
+      * simpl in &hA.
+        ex &hA quodlibet.
+      * lemma hA' : keys &s &e1 contains_member k.
+        { ipso &hA. }
+        lemma hm
+          : List.filter
+              (fun (key : Menge.Sorted Attribute.compare) .
+                 Menge.Sorted.test.included key
+                   (Menge.Sorted.insert &b (Menge.Sorted.empty Attribute.compare)))
+              (keys &s &e2) contains_member k2.
+        { leibniz &ef in |- *.
+          ipso (disjoin (refl &k2), _). }
+        modus aequans (List.filtering.specification _ _ _), &hm |- hf2.
+        match &hf2 with | hk2 hi2 end.
+        ipso
+          (joining.left (aliases &e1) (aliases &e2) &a &b &k &k2 _ _
+            &hc1 &hc2 &ha &hb (&cover1 &k &hA') (&one &k2 &b &hi2)
+            (&IH1 &k &hf &hal &sep1 &hA') (&IH2 &k2 &hf &hal &sep2 &hk2)).
+    + modus aequans (List.membership.distributivity.over.concatenation _ _ _), &hBC |- hk2.
+      match &hk2 with | hB | hC end.
+      * modus aequans (List.binding.membership _ _ _), &hB |- hb'.
+        match &hb' with | k1 hb'' end.
+        match &hb'' with | hk1' hm end.
+        modus aequans (List.mapping.membership.specification _ _ _), &hm |- hm'.
+        match &hm' with | k2 hm'' end.
+        match &hm'' with | hk2' ek end.
+        leibniz &ek in |- *.
+        ipso
+          (joining.union (aliases &e1) (aliases &e2) &a &b &k1 &k2 _ _
+            &hc1 &hc2 (&cover1 &k1 &hk1') (&cover2 &k2 &hk2')
+            (&IH1 &k1 &hf &hal &sep1 &hk1') (&IH2 &k2 &hf &hal &sep2 &hk2')).
+      * match
+          (List.filter
+            (fun (key : Menge.Sorted Attribute.compare) .
+               Menge.Sorted.test.included key
+                 (Menge.Sorted.insert &a (Menge.Sorted.empty Attribute.compare)))
+            (keys &s &e1))
+        with | | k1 rest end |- ef.
+        -- simpl in &hC.
+           ex &hC quodlibet.
+        -- lemma hC' : keys &s &e2 contains_member k.
+           { ipso &hC. }
+           lemma hm
+             : List.filter
+                 (fun (key : Menge.Sorted Attribute.compare) .
+                    Menge.Sorted.test.included key
+                      (Menge.Sorted.insert &a (Menge.Sorted.empty Attribute.compare)))
+                 (keys &s &e1) contains_member k1.
+           { leibniz &ef in |- *.
+             ipso (disjoin (refl &k1), _). }
+           modus aequans (List.filtering.specification _ _ _), &hm |- hf1.
+           match &hf1 with | hk1 hi1 end.
+           ipso
+             (joining.right (aliases &e1) (aliases &e2) &a &b &k1 &k _ _
+               &hc1 &hc2 &ha &hb (&one &k1 &a &hi1) (&cover2 &k &hC')
+               (&IH1 &k1 &hf &hal &sep1 &hk1) (&IH2 &k &hf &hal &sep2 &hC')).
+  - intros k hf hal hsp hk.
+    lemma ek : k = Menge.Sorted.convert.from.list Attribute.compare &ks \/ Falsum.
+    { ipso &hk. }
+    match &ek with | ek' | f end.
+    + leibniz &ek' in |- *.
+      ipso (aggregation &ks &gs _).
+    + ex &f quodlibet.
+  - intros k hf hal hsp hk.
+    lemma hk'
+      : List.filter
+          (fun (key : Menge.Sorted Attribute.compare) .
+             Menge.Sorted.test.included key (Menge.Sorted.convert.from.list Attribute.compare &c))
+          (keys &s &e') contains_member k.
+    { ipso &hk. }
+    modus aequans (List.filtering.specification _ _ _), &hk' |- hf'.
+    match &hf' with | hk'' hi end.
+    ipso (projection &k &c _ &hi (&IH &k &hf &hal &hsp &hk'')).
+  - intros k hf hal hsp hk.
+    match &e' with
+    | r a
+    | p e''
+    | a b e1 e2
+    | ks gs e''
+    | c e''
+    | e''
+    | a b e1 e2
+    | a b e1 e2
+    end.
+    + ipso (domination &k _ _ (indication _) (&IH &k &hf &hal &hsp &hk)).
+    + ipso (domination &k _ _ (indication _) (&IH &k &hf &hal &hsp &hk)).
+    + ipso (domination &k _ _ (indication _) (&IH &k &hf &hal &hsp &hk)).
+    + ipso (domination &k _ _ (indication _) (&IH &k &hf &hal &hsp &hk)).
+    + lemma ek
+        : k = Menge.Sorted.convert.from.list Attribute.compare &c
+          \/ keys &s (Expression.Project &c &e'') contains_member k.
+      { ipso &hk. }
+      match &ek with | ek' | hk' end.
+      * leibniz &ek' in |- *.
+        ipso (distinction &c _).
+      * ipso (domination &k _ _ (indication _) (&IH &k &hf &hal &hsp &hk')).
+    + ipso (domination &k _ _ (indication _) (&IH &k &hf &hal &hsp &hk)).
+    + ipso (domination &k _ _ (indication _) (&IH &k &hf &hal &hsp &hk)).
+    + ipso (domination &k _ _ (indication _) (&IH &k &hf &hal &hsp &hk)).
+  - intros k hf hal hsp hk.
+    lemma hw
+      : forall (t1 : Tuple),
+          Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+            (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+              (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                (fun (t2 : Tuple) .
+                  Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                    (Predicate.Comparison Comparator.EqualTo
+                      (Operand.Attribute &a) (Operand.Attribute &b))
+                    (t1 ++ t2)%list)
+                (Expression.evaluate Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+                  (Nat0.Fast.Positive Nat.Fast.Unity) Aggregation.evaluate &d &e2)))
+          = Nat0.Fast.Zero
+          \/ Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+               (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+                 (Map.Sorted.Annotated.scale Nat0.Fast.mul
+                   (fun (t2 : Tuple) .
+                     Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                       (Predicate.Comparison Comparator.EqualTo
+                         (Operand.Attribute &a) (Operand.Attribute &b))
+                       (t1 ++ t2)%list)
+                   (Expression.evaluate Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+                     (Nat0.Fast.Positive Nat.Fast.Unity) Aggregation.evaluate &d &e2)))
+             = Nat0.Fast.Positive Nat.Fast.Unity.
+    { intro t1.
+      simpl Support.indicator in |- *.
+      match
+        (Support.test Nat0.Fast.Zero
+          (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul
+              (fun (t2 : Tuple) .
+                Predicate.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Predicate.Comparison Comparator.EqualTo
+                    (Operand.Attribute &a) (Operand.Attribute &b))
+                  (&t1 ++ t2)%list)
+              (Expression.evaluate Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+                (Nat0.Fast.Positive Nat.Fast.Unity) Aggregation.evaluate &d &e2))))
+      with | | end.
+      - ipso (disjoin _, (refl _)).
+      - ipso (disjoin (refl _), _). }
+    ipso (domination &k _ _ (lowering _ _ &hw) (&IH1 &k &hf &hal &hsp &hk)).
+  - intros k hf hal hsp hk.
+    match (&parts _ _ _ _ _ &hsp) with | sep1 g2 end.
+    match &g2 with | sep2 g3 end.
+    match &g3 with | hinc g4 end.
+    match &g4 with | hna hnb end.
+    let proof ha := &neg _ &hna.
+    let proof hb := &neg _ &hnb.
+    let proof hc1 := aliases.coverage &d &e1.
+    let proof hc2 := aliases.coverage &d &e2.
+    lemma cover1
+      : forall (k1 : Menge.Sorted Attribute.compare),
+          keys &s &e1 contains_member k1 ->
+          forall (x : Attribute),
+            Menge.Sorted.convert.into.list k1 contains_member x ->
+            Menge.Sorted.test.member (Attribute.alias x) (aliases &e2) = false.
+    { intros k1 hk1 x hx.
+      modus aequans (Menge.Sorted.conversion.membership _ _), &hx |- hm.
+      ipso (&apart _ _ &hinc _ (keys.coverage &s &e1 &k1 &x &hk1 &hm)). }
+    lemma cover2
+      : forall (k2 : Menge.Sorted Attribute.compare),
+          keys &s &e2 contains_member k2 ->
+          forall (x : Attribute),
+            Menge.Sorted.convert.into.list k2 contains_member x ->
+            Menge.Sorted.test.member (Attribute.alias x) (aliases &e1) = false.
+    { intros k2 hk2 x hx.
+      modus aequans (Menge.Sorted.conversion.membership _ _), &hx |- hm.
+      ipso (&apart' _ _ &hinc _ (keys.coverage &s &e2 &k2 &x &hk2 &hm)). }
+    lemma hk'
+      : ((match List.filter
+                 (fun (key : Menge.Sorted Attribute.compare) .
+                    Menge.Sorted.test.included key
+                      (Menge.Sorted.insert &b (Menge.Sorted.empty Attribute.compare)))
+                 (keys &s &e2) with
+          | List.Nil => List.Nil
+          | List.Cons _ _ => keys &s &e1
+          end)
+         ++ List.bind (keys &s &e1)
+              (fun (key1 : Menge.Sorted Attribute.compare) .
+                 List.map (fun (key2 : Menge.Sorted Attribute.compare) . Menge.Sorted.union key1 key2)
+                   (keys &s &e2)))%list contains_member k.
+    { ipso &hk. }
+    modus aequans (List.membership.distributivity.over.concatenation _ _ _), &hk' |- hk1.
+    match &hk1 with | hA | hB end.
+    + match
+        (List.filter
+          (fun (key : Menge.Sorted Attribute.compare) .
+             Menge.Sorted.test.included key
+               (Menge.Sorted.insert &b (Menge.Sorted.empty Attribute.compare)))
+          (keys &s &e2))
+      with | | k2 rest end |- ef.
+      * simpl in &hA.
+        ex &hA quodlibet.
+      * lemma hA' : keys &s &e1 contains_member k.
+        { ipso &hA. }
+        lemma hm
+          : List.filter
+              (fun (key : Menge.Sorted Attribute.compare) .
+                 Menge.Sorted.test.included key
+                   (Menge.Sorted.insert &b (Menge.Sorted.empty Attribute.compare)))
+              (keys &s &e2) contains_member k2.
+        { leibniz &ef in |- *.
+          ipso (disjoin (refl &k2), _). }
+        modus aequans (List.filtering.specification _ _ _), &hm |- hf2.
+        match &hf2 with | hk2 hi2 end.
+        ipso
+          (left_joining.left (aliases &e1) (aliases &e2) &a &b &k &k2 _ _
+            &hc1 &hc2 &ha &hb (&cover1 &k &hA') (&one &k2 &b &hi2)
+            (&IH1 &k &hf &hal &sep1 &hA') (&IH2 &k2 &hf &hal &sep2 &hk2)).
+    + modus aequans (List.binding.membership _ _ _), &hB |- hb'.
+      match &hb' with | k1 hb'' end.
+      match &hb'' with | hk1' hm end.
+      modus aequans (List.mapping.membership.specification _ _ _), &hm |- hm'.
+      match &hm' with | k2 hm'' end.
+      match &hm'' with | hk2' ek end.
+      leibniz &ek in |- *.
+      ipso
+        (left_joining.union (aliases &e1) (aliases &e2) &a &b &k1 &k2 _ _
+          &hc1 &hc2 (&cover1 &k1 &hk1') (&cover2 &k2 &hk2')
+          (&IH1 &k1 &hf &hal &sep1 &hk1') (&IH2 &k2 &hf &hal &sep2 &hk2')).
 Qed.
 
 End Multiplicity. (* Multiplicity *)
