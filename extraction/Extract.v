@@ -13,6 +13,7 @@ From Clearwater Require Import Predicate.
 From Clearwater Require Import Signature.
 From Clearwater Require Import Expression.
 From Clearwater Require Import Noninterference.
+From Clearwater Require Import Admissibility.
 
 (* Each name below is a module, and also the prefix of the abbreviation of
  * the same name inside it, as [Value.Value]; extraction warns of the two
@@ -61,4 +62,5 @@ Extraction "Clearwater.ml"
   Clearwater.Signature.Signature
   Clearwater.Expression.Aggregator
   Clearwater.Expression.Expression
-  Clearwater.Noninterference.Noninterference.
+  Clearwater.Noninterference.Noninterference
+  Clearwater.Admissibility.Admissibility.
