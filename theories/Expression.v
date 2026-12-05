@@ -138,7 +138,7 @@ Fixpoint evaluate {K : Type} {C : Comparable K}
   (d : Database K) (e : Expression) {struct e} : Database.Relation.T K :=
   match e with
   | Scan r a           =>
-      Map.Sorted.Annotated.pushforward plus zero Tuple.compare (Tuple.set_alias a) (d r)
+      Map.Sorted.Annotated.push.forward plus zero Tuple.compare (Tuple.set_alias a) (d r)
   | Filter p e'        =>
       Map.Sorted.Annotated.scale times (Predicate.indicator zero one p)
         (evaluate plus zero times one aggregate d e')
@@ -146,13 +146,13 @@ Fixpoint evaluate {K : Type} {C : Comparable K}
       Map.Sorted.Annotated.scale times
         (Predicate.indicator zero one
           (Predicate.Comparison Comparator.EqualTo (Operand.Attribute a) (Operand.Attribute b)))
-        (Map.Sorted.Annotated.convolution plus zero times Tuple.compare
+        (Map.Sorted.Annotated.convolve plus zero times Tuple.compare
           (fun (t1 : Tuple) (t2 : Tuple) . (t1 ++ t2)%list)
           (evaluate plus zero times one aggregate d e1)
           (evaluate plus zero times one aggregate d e2))
   | Aggregate ks gs e' => aggregate ks gs (evaluate plus zero times one aggregate d e')
   | Project b e'       =>
-      Map.Sorted.Annotated.pushforward plus zero Tuple.compare (Tuple.project b)
+      Map.Sorted.Annotated.push.forward plus zero Tuple.compare (Tuple.project b)
         (evaluate plus zero times one aggregate d e')
   | Distinct e'        =>
       Map.Sorted.Annotated.map (Support.indicator zero one)
@@ -201,13 +201,13 @@ Proof.
   | SemiJoin a b (e1 by IH1) (e2 by IH2)
   | LeftJoin a b (e1 by IH1) (e2 by IH2)
   end per Expression.induction.
-  - ipso (Map.Sorted.Annotated.pushforward.congruence _ _ _ (&hd &r)).
+  - ipso (Map.Sorted.Annotated.pushing.forward.congruence _ _ _ (&hd &r)).
   - ipso (Map.Sorted.Annotated.scaling.congruence _ _ _ &IH).
   - ipso
       (Map.Sorted.Annotated.scaling.congruence _ _ _
         (Map.Sorted.Annotated.convolution.congruence _ _ _ _ _ &IH1 &IH2)).
   - ipso (&hagg &ks &gs _ _ &IH).
-  - ipso (Map.Sorted.Annotated.pushforward.congruence _ _ _ &IH).
+  - ipso (Map.Sorted.Annotated.pushing.forward.congruence _ _ _ &IH).
   - (* [Distinct] keeps an annotation of [zero] as [zero], which is what a
      * map of annotations needs to respect coincidence. *)
     let proof z
