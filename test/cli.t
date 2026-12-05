@@ -114,6 +114,7 @@ grain, are not a verdict.
   $ clearwater check "SELECT COUNT(*) FROM patient p"
   usage: clearwater check --signature FILE [--interpretation FILE] --grain ALIAS.COLUMN [QUERY]
          clearwater run --signature FILE --interpretation FILE --grain ALIAS.COLUMN [--exempt REASON] [QUERY]
+         clearwater mcp --signature FILE --interpretation FILE
   [2]
 
 An interpretation says where each relation is found: here every relation is
@@ -149,6 +150,7 @@ needs no database, and run needs an interpretation.
   $ clearwater run --signature signature.json --grain c.id "SELECT COUNT(*) FROM patient p"
   usage: clearwater check --signature FILE [--interpretation FILE] --grain ALIAS.COLUMN [QUERY]
          clearwater run --signature FILE --interpretation FILE --grain ALIAS.COLUMN [--exempt REASON] [QUERY]
+         clearwater mcp --signature FILE --interpretation FILE
   [2]
 
 A person can let a rejected query run once with --exempt, and must give a

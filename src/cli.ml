@@ -7,12 +7,16 @@
      clearwater check --signature FILE [--interpretation FILE] --grain ALIAS.COLUMN [QUERY]
      clearwater run --signature FILE --interpretation FILE --grain ALIAS.COLUMN
        [--exempt REASON] [QUERY]
+     clearwater mcp --signature FILE --interpretation FILE
 
    [check] gives the verdict on the query; [run] gives it too and, when the
    query is accepted, runs it on PostgreSQL and prints its rows. With
    [--exempt], a person lets a rejected query run once, for the reason
-   given ([Exemption]). The signature is read from the file after
-   [--signature], the interpretation from the one after [--interpretation];
+   given ([Exemption]). [mcp] serves [run] to a model over the standard
+   input and output ([Mcp]) until the input closes, and then exits with 0.
+   The lines that [run] prints are those of [Command.report]. The signature
+   is read from the file after [--signature], the interpretation from the
+   one after [--interpretation];
    the grain is the attribute that one counted row stands for, written with
    an alias of the query; the query is [QUERY], or the standard input when
    [QUERY] is left out, so that a query of several lines can be piped in.
@@ -36,6 +40,7 @@ let usage =
        ALIAS.COLUMN [QUERY]"
     ; "       clearwater run --signature FILE --interpretation FILE --grain ALIAS.COLUMN \
        [--exempt REASON] [QUERY]"
+    ; "       clearwater mcp --signature FILE --interpretation FILE"
     ]
 ;;
 
@@ -114,27 +119,10 @@ let main arguments =
          let verdict, outcome =
            Command.run ?exemption signature interpretation grain query
          in
-         (match verdict with
-          | Command.Accepted -> print_endline "accepted"
-          | Command.Rejected reasons ->
-            print_endline "rejected";
-            List.iter (fun reason -> print_endline ("  " ^ reason)) reasons;
-            (match outcome, exemption with
-             | Some _, Some e ->
-               print_endline ("exempted by a person: " ^ e.Exemption.reason)
-             | _ -> ()));
+         List.iter print_endline (Command.report ?exemption verdict outcome);
          (match verdict, outcome with
           | Command.Rejected _, None -> 1
-          | _, Some (Ok { Command.columns; rows }) ->
-            print_endline (Stdlib.String.concat "\t" columns);
-            List.iter
-              (fun row ->
-                 print_endline
-                   (Stdlib.String.concat
-                      "\t"
-                      (List.map (Option.value ~default:"NULL") row)))
-              rows;
-            if verdict = Command.Accepted then 0 else 4
+          | _, Some (Ok _) -> if verdict = Command.Accepted then 0 else 4
           | _, Some (Error message) ->
             prerr_endline ("clearwater: PostgreSQL did not run the query: " ^ message);
             3
@@ -177,6 +165,17 @@ let main arguments =
     ; reason
     ; query
     ] -> run_query path i text (Some reason) query
+  | [ _; "mcp"; "--signature"; path; "--interpretation"; i ] ->
+    (match Declaration.read path, Interpretation.read i with
+     | Error message, _ ->
+       prerr_endline ("clearwater: the signature " ^ path ^ " was not read: " ^ message);
+       2
+     | _, Error message ->
+       prerr_endline ("clearwater: the interpretation " ^ i ^ " was not read: " ^ message);
+       2
+     | Ok signature, Ok interpretation ->
+       Mcp.serve signature interpretation;
+       0)
   | _ ->
     prerr_endline usage;
     2
