@@ -1,14 +1,14 @@
 ; SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
 ; SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
-; -noinit is not optional. JW is built without Rocq's prelude and declares
-; notations of its own, among them the arrow; with the prelude loaded beside
-; it the two sets overlap and Rocq warns at every import of the library.
+; -noinit is not optional. Principia is built without Rocq's prelude and
+; declares notations of its own, among them the arrow; with the prelude loaded
+; beside it the two sets overlap and Rocq warns at every import of the library.
 
-; Ltac2 and each layer of JW are listed one by one because each is a
-; separate theory; naming JW alone does not bring its layers in.
-; JW.Axioms, classical logic and the only layer that may hold an axiom, is
-; left out on purpose: every theorem here is to hold with no axiom, and a
+; Ltac2 and each layer of Principia are listed one by one because each is a
+; separate theory; naming Principia alone does not bring its layers in.
+; Principia.Axioms, classical logic and the only layer that may hold an axiom,
+; is left out on purpose: every theorem here is to hold with no axiom, and a
 ; theory that cannot see the layer cannot use it by accident.
 
 (rocq.theory
@@ -16,11 +16,11 @@
  (package clearwater)
  (theories
   Ltac2
-  JW
-  JW.Tactic
-  JW.Core
-  JW.Algebra
-  JW.Relation
-  JW.Types
-  JW.Coding)
+  Principia
+  Principia.Tactic
+  Principia.Core
+  Principia.Algebra
+  Principia.Relation
+  Principia.Types
+  Principia.Coding)
  (flags :standard -noinit))

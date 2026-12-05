@@ -2,9 +2,9 @@
  * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
  *)
 
-From JW Require Import Core.All.
-From JW Require Import Types.All.
-From JW Require Import Coding.Text.All.
+From Principia Require Import Core.All.
+From Principia Require Import Types.All.
+From Principia Require Import Coding.Text.All.
 
 Local Unset Elimination Schemes.
 
@@ -13,7 +13,7 @@ Module Value. (* Value *)
 (* What one cell of a table holds: a number, a text, a truth value, or
  * [Null], the mark that the cell holds no value. A number is a rational,
  * so that an average has a value; an integer is the rational over one. It
- * is JW's rational on binary numbers, so that a program extracted from
+ * is Principia's rational on binary numbers, so that a program extracted from
  * these definitions computes with it at a usable speed.
  *)
 (* Value.T *)
@@ -349,7 +349,7 @@ Module Attribute. (* Attribute *)
  * alias, which [AS] gives to a column of the result, is not used. A
  * relation written in [FROM] without an alias has its own name as its
  * table alias. A pair of two texts, so that the equality and the order of
- * pairs in JW serve it.
+ * pairs in Principia serve it.
  *)
 (* Attribute.T *)
 Abbreviation T := (Product Ascii.String Ascii.String).
@@ -390,8 +390,8 @@ Module Tuple. (* Tuple *)
 (* A tuple of the model: a value for each of its attributes, as a row gives
  * a value for each column. A list of pairs, in the order in which an
  * expression produces the attributes, so that the order of lists and of
- * pairs in JW orders tuples. Each attribute is named with the alias of its
- * relation, so in a tuple of a query no attribute occurs twice.
+ * pairs in Principia orders tuples. Each attribute is named with the alias
+ * of its relation, so in a tuple of a query no attribute occurs twice.
  *)
 (* Tuple.T *)
 Abbreviation T := (List (Product Attribute Value)).

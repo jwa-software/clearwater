@@ -41,11 +41,11 @@ clean:
 opam:
 	$(OPAM_EXEC) dune build opam/clearwater.opam
 
-# rocq-jw is not in the default opam repository; jwa-software publishes it in
-# its own, where each version names one commit of JW. The install takes
-# rocq-core, rocq-jw at the version that dune-project names, pg_query,
-# yojson, and the ocamlformat that .ocamlformat pins; --with-dev-setup needs
-# opam 2.2 or later.
+# rocq-principia is not in the default opam repository; jwa-software
+# publishes it in its own, where each version names one commit of Principia.
+# The install takes rocq-core, rocq-principia at the version that
+# dune-project names, pg_query, yojson, and the ocamlformat that .ocamlformat
+# pins; --with-dev-setup needs opam 2.2 or later.
 #
 # pg_query compiles the parser of PostgreSQL 13 that it carries, C written
 # before C23. A compiler that reads C23 by default, as GCC 15 and later do,

@@ -9,13 +9,13 @@
  (extracted_modules Clearwater)
  (theories
   Ltac2
-  JW
-  JW.Tactic
-  JW.Core
-  JW.Algebra
-  JW.Relation
-  JW.Types
-  JW.Coding
+  Principia
+  Principia.Tactic
+  Principia.Core
+  Principia.Algebra
+  Principia.Relation
+  Principia.Types
+  Principia.Coding
   Clearwater)
  (flags :standard -noinit))
 
