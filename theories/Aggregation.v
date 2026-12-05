@@ -320,21 +320,6 @@ Proof.
            Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _ _
            Nat0.Fast.Zero),
          (Identity.reflexivity Nat0.Fast.Zero)).
-  (* The pairs of a mapped map are the pairs of the map, mapped. Principia
-   * states this of [Tree.Binary] and [Map.Sorted.values], not of the pairs
-   * of a [Map.Sorted]. *)
-  lemma listing
-    : forall (f : Nat0.Fast -> Nat0.Fast) (n : Database.Relation.T Nat0.Fast),
-        Map.Sorted.convert.into.list (Map.Sorted.map f n)
-        = List.map (Product.map.second f) (Map.Sorted.convert.into.list n).
-  { intros f n.
-    match &n with | introduction t p end.
-    simpl Map.Sorted.map, Map.Sorted.convert.into.list, Map.Sorted.convert.into.avl in |- *.
-    leibniz
-      (Tree.Avl.mapping.commutation.conversion.tree (Product.map.second &f) &t),
-      (Tree.Binary.conversion.mapping (Product.map.second &f) (Tree.Avl.convert.into.tree &t))
-      in |- *.
-    quod idem est. }
   (* In an idempotent monoid a tuple held [n] times, for [n] not zero,
    * contributes what it contributes once, so every total is the same over
    * the relation with its counts cut down to one. *)
@@ -360,7 +345,8 @@ Proof.
       in |- *.
     simpl Map.Sorted.Annotated.map in |- *.
     leibniz
-      (&listing (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) &n),
+      (Map.Sorted.mapping.conversion
+        (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) &n),
       (List.summation.mapping &op &e
         (fun (p : Product Tuple Nat0.Fast) .
           Support.iverson &e (Power.nat0.fast &op &e (Product.second p) (&c (Product.first p)))
