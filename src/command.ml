@@ -125,24 +125,56 @@ type result_set =
    of the same name. *)
 let statement_timeout = "30s"
 
-(* The verdict on a query and, when it is accepted, what PostgreSQL returns
-   for it. A rejected query is not run. An accepted one runs as it came in,
-   on a connection that libpq makes from its environment ([PGHOST],
-   [PGDATABASE], [~/.pgpass], ...), so that no file of this program holds a
-   password. Three settings go with the connection rather than into the
-   text: the namespace of the interpretation as the search path, so that
-   the tables of the query are the ones that it names; every transaction
-   read-only; and [statement_timeout]. libpq runs every statement of a text
-   that holds several; elaboration takes exactly one, so an accepted text
-   is one [SELECT].
-   [signature], [interpretation], [grain] and [text] are as for [check].
-   Returns the verdict, with [None] when the query was rejected, or with
-   [Some] of the result set, or of the message of PostgreSQL when the
-   connection or the query failed. *)
-let run signature interpretation grain text =
-  match check ~interpretation signature grain text with
-  | Rejected _ as verdict -> verdict, None
-  | Accepted ->
+(* The verdict on a query and, when it is accepted or exempted, what
+   PostgreSQL returns for it. A rejected query runs only with an exemption,
+   and then only when its text is one [SELECT] statement, whether or not it
+   is inside the fragment; otherwise a last reason says that it was not
+   exempted. A query that runs, runs as it came in, on a connection that
+   libpq makes from its environment ([PGHOST], [PGDATABASE], [~/.pgpass],
+   ...), so that no file of this program holds a password. Three settings
+   go with the connection rather than into the text: the namespace of the
+   interpretation as the search path, so that the tables of the query are
+   the ones that it names; every transaction read-only; and
+   [statement_timeout]. libpq runs every statement of a text that holds
+   several, which is why a query that runs must be one statement. A
+   [SELECT] can still write, through [INTO], [FOR UPDATE] or a [WITH] that
+   holds a [DELETE]; the read-only transaction refuses those. What it cannot
+   refuse, such as a function that acts outside the database, is the
+   business of the role that the connection uses, which should only read.
+   [exemption] is the exemption that a person gave, if any; [signature],
+   [interpretation], [grain] and [text] are as for [check]. Returns the
+   verdict, with [None] when the query did not run, or with [Some] of the
+   result set, or of the message of PostgreSQL when the connection or the
+   query failed. *)
+let run ?exemption signature interpretation grain text =
+  let verdict = check ~interpretation signature grain text in
+  let single_select =
+    lazy
+      (match Pg_query.parse text with
+       | Error _ -> false
+       | Ok json ->
+         (try
+            match
+              Yojson.Safe.from_string json
+              |> Yojson.Safe.Util.member "stmts"
+              |> Yojson.Safe.Util.to_list
+            with
+            | [ statement ] ->
+              (match Yojson.Safe.Util.member "stmt" statement with
+               | `Assoc [ ("SelectStmt", _) ] -> true
+               | _ -> false)
+            | _ -> false
+          with
+          | Yojson.Safe.Util.Type_error _ -> false))
+  in
+  match verdict, exemption with
+  | Rejected _, None -> verdict, None
+  | Rejected reasons, Some _ when not (Lazy.force single_select) ->
+    ( Rejected
+        (reasons
+         @ [ "not exempted: an exemption is given only to a query that is one SELECT" ])
+    , None )
+  | Accepted, _ | Rejected _, Some _ ->
     let outcome =
       try
         let connection =
@@ -158,17 +190,25 @@ let run signature interpretation grain text =
         Fun.protect
           ~finally:(fun () -> connection#finish)
           (fun () ->
-             let result = connection#exec ~expect:[ Postgresql.Tuples_ok ] text in
-             let width = result#nfields in
-             Ok
-               { columns = Stdlib.List.init width result#fname
-               ; rows =
-                   Stdlib.List.init result#ntuples (fun i ->
-                     Stdlib.List.init width (fun j ->
-                       if result#getisnull i j then None else Some (result#getvalue i j)))
-               })
+             let result = connection#exec text in
+             match result#status with
+             | Postgresql.Tuples_ok ->
+               let width = result#nfields in
+               Ok
+                 { columns = Stdlib.List.init width result#fname
+                 ; rows =
+                     Stdlib.List.init result#ntuples (fun i ->
+                       Stdlib.List.init width (fun j ->
+                         if result#getisnull i j then None else Some (result#getvalue i j)))
+                 }
+             (* PostgreSQL's own message, with the line and the place that it
+                points at; the name of the status only when it gives none. *)
+             | status ->
+               (match Stdlib.String.trim result#error with
+                | "" -> Error (Postgresql.result_status status)
+                | message -> Error message))
       with
       | Postgresql.Error e -> Error (Postgresql.string_of_error e)
     in
-    Accepted, Some outcome
+    verdict, Some outcome
 ;;
