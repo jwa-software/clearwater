@@ -15,8 +15,10 @@ From Clearwater Require Import Aggregation.
 Local Open Scope principia_container_scope.
 
 (* The second property: a query counts each key of its grain at most once
- * within a group. This file holds the keys that an expression keeps, and
- * the separation of the two sides of a join that the rules for keys need.
+ * within a group. This file holds the keys that an expression keeps, the
+ * separation of the two sides of a join that the rules for keys need, and
+ * the theorem that the property holds where the grain and the grouping
+ * attributes hold a key, or where every aggregate is [MIN] or [MAX].
  *)
 Module Multiplicity. (* Multiplicity *)
 
@@ -5950,6 +5952,187 @@ Proof.
         (left_joining.union (aliases &e1) (aliases &e2) &a &b &k1 &k2 _ _
           &hc1 &hc2 (&cover1 &k1 &hk1') (&cover2 &k2 &hk2')
           (&IH1 &k1 &hf &hal &sep1 &hk1') (&IH2 &k2 &hf &hal &sep2 &hk2')).
+Qed.
+
+(* A set of attributes that holds a key is a key too: two tuples that
+ * agree on the larger set agree on the key, so the projection onto the
+ * larger set counts a tuple at most as often as the projection onto the
+ * key counts its part, which is at most once.
+ *)
+(* Multiplicity.inclusion *)
+Theorem inclusion
+  : forall (b : Menge.Sorted Attribute.compare) (u : Menge.Sorted Attribute.compare)
+      (m : Database.Relation.T Nat0.Fast),
+      Menge.Sorted.test.included b u = true ->
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) b m ->
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) u m.
+Proof.
+  intros b u m hb hk.
+  (* The order of the fast naturals, carried from the unary ones. *)
+  lemma bottom : forall (n : Nat0.Fast), Nat0.Fast.LessThanOrEqualTo Nat0.Fast.Zero n.
+  { intro n.
+    mutatis mutandis in |- *.
+    ipso (Nat0.order.bottom _). }
+  lemma accumulation
+    : forall (x1 : Nat0.Fast) (x2 : Nat0.Fast) (y1 : Nat0.Fast) (y2 : Nat0.Fast),
+        Nat0.Fast.LessThanOrEqualTo x1 y1 -> Nat0.Fast.LessThanOrEqualTo x2 y2 ->
+        Nat0.Fast.LessThanOrEqualTo (Nat0.Fast.add x1 x2) (Nat0.Fast.add y1 y2).
+  { intros x1 x2 y1 y2 h1 h2.
+    mutatis mutandis in &h1, &h2 |- *.
+    ipso (Nat0.addition.order.accumulation _ _ _ _ &h1 &h2). }
+  (* A pushforward along [h] collects at [h w] at least what [n] holds at
+   * [w]: the count at [w] is one term of the sum there. *)
+  lemma collection
+    : forall (h : Tuple -> Tuple) (n : Database.Relation.T Nat0.Fast) (w : Tuple),
+        Nat0.Fast.LessThanOrEqualTo
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero w n)
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero (h w)
+            (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare h n)).
+  { intros h n w.
+    leibniz
+      (@Map.Sorted.Annotated.pushing.forward.specification _ _ _ _ Tuple.compare _ _
+        Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+        &h &n (&h &w))
+      in |- *.
+    lemma here : Ordered.equal_to Tuple.compare (&h &w) (&h &w) = true.
+    { modus aequans
+        (@Ordered.comparison.equality.reflection _ Tuple.compare _ _ (&h &w) (&h &w)),
+        (refl (&h &w)) |- r.
+      ipso &r. }
+    lemma point
+      : Map.Sorted.Annotated.annotation Nat0.Fast.Zero &w &n
+        = Map.Sorted.Annotated.annotation Nat0.Fast.Zero &w
+            (Map.Sorted.Annotated.scale Nat0.Fast.mul
+              (fun (k : Tuple) .
+                Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+                  (Ordered.equal_to Tuple.compare (&h k) (&h &w)))
+              &n).
+    { leibniz
+        (@Map.Sorted.Annotated.scaling.specification _ _ _ _ _
+          Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+          (fun (k : Tuple) .
+            Support.iverson Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+              (Ordered.equal_to Tuple.compare (&h k) (&h &w)))
+          &w &n)
+        in |- *.
+      simpl in |- *.
+      leibniz &here in |- *.
+      simpl Support.iverson in |- *.
+      match
+        (Nat0.Fast.multiplication.identity (Map.Sorted.Annotated.annotation Nat0.Fast.Zero &w &n))
+      with | l _ end.
+      ipso (symm &l). }
+    leibniz &point in |- *.
+    ipso
+      (@Map.Sorted.Annotated.sum.bound _ _ _ _ _ Nat0.Fast.add Nat0.Fast.Zero _
+        Nat0.Fast.LessThanOrEqualTo _ &w (fun (a : Nat0.Fast) . Closure.Reflexive.reflexivity a)
+        &bottom &accumulation). }
+  lemma hsub
+    : forall (x : Attribute),
+        Menge.Sorted.convert.into.list &b contains_member x ->
+        Menge.Sorted.convert.into.list &u contains_member x.
+  { intros x hx.
+    modus aequans (Menge.Sorted.conversion.membership _ _), &hx |- hm.
+    modus aequans (Menge.Sorted.inclusion.reflection _ _), &hb |- hi.
+    let proof hc := &hi &x &hm.
+    modus aequans (Menge.Sorted.conversion.membership _ _), &hc |- g.
+    ipso &g. }
+  lemma he
+    : forall (k : Tuple),
+        Tuple.project (Menge.Sorted.convert.into.list &b)
+          (Tuple.project (Menge.Sorted.convert.into.list &u) k)
+        = Tuple.project (Menge.Sorted.convert.into.list &b) k
+        \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero k &m = Nat0.Fast.Zero.
+  { intro k.
+    ipso (disjoin (restriction _ _ &k &hsub), _). }
+  (* Projecting onto [u] and then onto [b] is projecting onto [b]. *)
+  lemma same
+    : Map.Sorted.Annotated.Coincident Nat0.Fast.Zero
+        (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+          (Tuple.project (Menge.Sorted.convert.into.list &b))
+          (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+            (Tuple.project (Menge.Sorted.convert.into.list &u)) &m))
+        (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+          (Tuple.project (Menge.Sorted.convert.into.list &b)) &m).
+  { ipso
+      (Map.Sorted.Annotated.coincidence.transitivity Nat0.Fast.Zero _ _ _
+        (@Map.Sorted.Annotated.pushing.forward.composition _ _ _ _ Tuple.compare _ _
+          _ Tuple.compare _ _
+          Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+          (Tuple.project (Menge.Sorted.convert.into.list &u))
+          (Tuple.project (Menge.Sorted.convert.into.list &b)) &m)
+        (@Map.Sorted.Annotated.pushing.forward.extensionality _ _ _ _ _ _ Tuple.compare _ _
+          Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+          (fun (k : Tuple) .
+             Tuple.project (Menge.Sorted.convert.into.list &b)
+               (Tuple.project (Menge.Sorted.convert.into.list &u) k))
+          (Tuple.project (Menge.Sorted.convert.into.list &b)) &m &he)). }
+  lemma hle
+    : forall (w : Tuple),
+        Nat0.Fast.LessThanOrEqualTo
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero w
+            (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+              (Tuple.project (Menge.Sorted.convert.into.list &u)) &m))
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero
+            (Tuple.project (Menge.Sorted.convert.into.list &b) w)
+            (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+              (Tuple.project (Menge.Sorted.convert.into.list &b)) &m)).
+  { intro w.
+    leibniz <- (&same (Tuple.project (Menge.Sorted.convert.into.list &b) &w)) in |- *.
+    ipso (&collection _ _ &w). }
+  ipso (bounding &u &m &b &m (Tuple.project (Menge.Sorted.convert.into.list &b)) &hk &hle).
+Qed.
+
+(* The attributes [u] are unique in [e]: they hold some key that [keys]
+ * gives [e], so on every database that fits [s] the projection of [e]
+ * onto [u] holds each tuple at most once.
+ * [s] is the signature, [e] the expression and [u] the attributes. Holds
+ * when a key of [keys s e] is included in [u].
+ *)
+(* Multiplicity.Unique *)
+(* [Signature -> Expression -> Menge.Sorted Attribute.compare -> Prop] *)
+Definition Unique := fun (s : Signature) (e : Expression) (u : Menge.Sorted Attribute.compare) .
+  forsome (k : Menge.Sorted Attribute.compare),
+    keys s e contains_member k /\ Menge.Sorted.test.included k u = true.
+
+(* At-most-once counting. A query [Aggregate ks gs e] with the grain [x]
+ * counts each key of its grain at most once within a group, on every
+ * database that fits the signature, in one of two ways: the grain and the
+ * grouping attributes are unique in the body, so the body projected onto
+ * them is a set; or every aggregator is [MIN] or [MAX], which give the
+ * same over the body as over its [Distinct]. The first is [soundness]
+ * with [inclusion], the second [Aggregation.evaluation.support].
+ *)
+(* Multiplicity.uniqueness *)
+Theorem uniqueness
+  : forall (s : Signature) (d : Database Nat0.Fast) (ks : List Attribute) (gs : List Aggregator)
+      (e : Expression) (x : Attribute),
+      Database.Fits Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) s d ->
+      Database.Aliased Nat0.Fast.Zero d ->
+      test.separated e = true ->
+      Unique s e (Menge.Sorted.convert.from.list Attribute.compare (List.Cons x ks))
+      \/ (forall (g : Aggregator), gs contains_member g -> Aggregator.test.idempotent g = true) ->
+      Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+        (Menge.Sorted.convert.from.list Attribute.compare (List.Cons x ks))
+        (Expression.evaluate Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+          (Nat0.Fast.Positive Nat.Fast.Unity) Aggregation.evaluate d e)
+      \/ ((forall (g : Aggregator), gs contains_member g -> Aggregator.test.idempotent g = true)
+          /\ Map.Sorted.Annotated.Coincident Nat0.Fast.Zero
+               (Expression.evaluate Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+                 (Nat0.Fast.Positive Nat.Fast.Unity) Aggregation.evaluate d
+                 (Expression.Aggregate ks gs e))
+               (Expression.evaluate Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+                 (Nat0.Fast.Positive Nat.Fast.Unity) Aggregation.evaluate d
+                 (Expression.Aggregate ks gs (Expression.Distinct e)))).
+Proof.
+  intros s d ks gs e x hf ha hp hu.
+  match &hu with | hq | hi end.
+  - match &hq with | k hk end.
+    match &hk with | hm hn end.
+    ipso (disjoin (inclusion &k _ _ &hn (soundness &s &d &e &k &hf &ha &hp &hm)), _).
+  - (* [Expression.evaluate] of an aggregate over [Distinct e] is the
+     * aggregate over the indicator of [e], which is what [support] states. *)
+    ipso (disjoin _, (conjoin &hi, (Aggregation.evaluation.support &ks &gs _ &hi))).
 Qed.
 
 End Multiplicity. (* Multiplicity *)
