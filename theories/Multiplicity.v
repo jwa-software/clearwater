@@ -1812,126 +1812,6 @@ Proof.
             (Map.Sorted.Annotated.coincidence.symmetry Nat0.Fast.Zero _ _ &c3)))).
 Qed.
 
-(* The weighted sum of a convolution as an iterated sum, the left side
- * outer: each pair of a tuple of [m1] and a tuple of [m2] adds the weight
- * [f] of their combination under [h] times the two counts. Proved by
- * induction over the fold that [convolve] is, each step [sum.weighting].
- *)
-(* Multiplicity.weighting *)
-Theorem weighting
-  : forall (f : Tuple -> Nat0.Fast) (h : Tuple -> Tuple -> Tuple)
-      (m1 : Database.Relation.T Nat0.Fast) (m2 : Database.Relation.T Nat0.Fast),
-      Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
-        (Map.Sorted.Annotated.scale Nat0.Fast.mul f
-          (Map.Sorted.Annotated.convolve Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul Tuple.compare
-            h m1 m2))
-      = List.summation Nat0.Fast.add Nat0.Fast.Zero
-          (fun (p1 : Product Tuple Nat0.Fast) .
-            List.summation Nat0.Fast.add Nat0.Fast.Zero
-              (fun (p2 : Product Tuple Nat0.Fast) .
-                Nat0.Fast.mul (f (h (Product.first p1) (Product.first p2)))
-                  (Nat0.Fast.mul (Product.second p1) (Product.second p2)))
-              (Map.Sorted.convert.into.list m2))
-          (Map.Sorted.convert.into.list m1).
-Proof.
-  intros f h m1 m2.
-  lemma general
-    : forall (l : List (Product Tuple Nat0.Fast)) (acc : Database.Relation.T Nat0.Fast),
-        Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
-          (Map.Sorted.Annotated.scale Nat0.Fast.mul &f
-            (List.fold.left
-              (fun (acc0 : Database.Relation.T Nat0.Fast) (p : Product Tuple Nat0.Fast) .
-                Map.Sorted.Annotated.accumulate Nat0.Fast.add Nat0.Fast.Zero
-                  (&h (Product.first p))
-                  (fun (_ : Tuple) (b : Nat0.Fast) . Nat0.Fast.mul (Product.second p) b)
-                  &m2 acc0)
-              acc l))
-        = Nat0.Fast.add
-            (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
-              (Map.Sorted.Annotated.scale Nat0.Fast.mul &f acc))
-            (List.summation Nat0.Fast.add Nat0.Fast.Zero
-              (fun (p1 : Product Tuple Nat0.Fast) .
-                List.summation Nat0.Fast.add Nat0.Fast.Zero
-                  (fun (p2 : Product Tuple Nat0.Fast) .
-                    Nat0.Fast.mul (&f (&h (Product.first p1) (Product.first p2)))
-                      (Nat0.Fast.mul (Product.second p1) (Product.second p2)))
-                  (Map.Sorted.convert.into.list &m2))
-              l).
-  { intro l.
-    match &l with | | p (l' by IH) end per List.induction.
-    - intro acc.
-      match (Nat0.Fast.addition.identity
-              (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
-                (Map.Sorted.Annotated.scale Nat0.Fast.mul &f &acc))) with | _ r end.
-      ipso (symm &r).
-    - intro acc.
-      let proof e1
-        := (&IH
-             (Map.Sorted.Annotated.accumulate Nat0.Fast.add Nat0.Fast.Zero
-               (&h (Product.first &p))
-               (fun (_ : Tuple) (b : Nat0.Fast) . Nat0.Fast.mul (Product.second &p) b)
-               &m2 &acc)).
-      let proof e2
-        := (@Map.Sorted.Annotated.sum.weighting _ _ _ _ _ Tuple.compare _ _
-             Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
-             &f (&h (Product.first &p))
-             (fun (_ : Tuple) (b : Nat0.Fast) . Nat0.Fast.mul (Product.second &p) b)
-             &m2 &acc).
-      lemma e3
-        : Nat0.Fast.add
-            (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
-              (Map.Sorted.Annotated.scale Nat0.Fast.mul &f
-                (Map.Sorted.Annotated.accumulate Nat0.Fast.add Nat0.Fast.Zero
-                  (&h (Product.first &p))
-                  (fun (_ : Tuple) (b : Nat0.Fast) . Nat0.Fast.mul (Product.second &p) b)
-                  &m2 &acc)))
-            (List.summation Nat0.Fast.add Nat0.Fast.Zero
-              (fun (p1 : Product Tuple Nat0.Fast) .
-                List.summation Nat0.Fast.add Nat0.Fast.Zero
-                  (fun (p2 : Product Tuple Nat0.Fast) .
-                    Nat0.Fast.mul (&f (&h (Product.first p1) (Product.first p2)))
-                      (Nat0.Fast.mul (Product.second p1) (Product.second p2)))
-                  (Map.Sorted.convert.into.list &m2))
-              &l')
-          = Nat0.Fast.add
-              (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
-                (Map.Sorted.Annotated.scale Nat0.Fast.mul &f &acc))
-              (List.summation Nat0.Fast.add Nat0.Fast.Zero
-                (fun (p1 : Product Tuple Nat0.Fast) .
-                  List.summation Nat0.Fast.add Nat0.Fast.Zero
-                    (fun (p2 : Product Tuple Nat0.Fast) .
-                      Nat0.Fast.mul (&f (&h (Product.first p1) (Product.first p2)))
-                        (Nat0.Fast.mul (Product.second p1) (Product.second p2)))
-                    (Map.Sorted.convert.into.list &m2))
-                (List.Cons &p &l')).
-      { leibniz &e2 in |- *.
-        ipso
-          (Nat0.Fast.addition.associativity
-            (Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
-              (Map.Sorted.Annotated.scale Nat0.Fast.mul &f &acc))
-            _ _). }
-      ipso (trans &e1, &e3).
-  }
-  lemma z
-    : Map.Sorted.Annotated.sum Nat0.Fast.add Nat0.Fast.Zero
-        (Map.Sorted.Annotated.scale Nat0.Fast.mul &f (Map.Sorted.empty Tuple.compare))
-      = Nat0.Fast.Zero.
-  { ipso (refl _). }
-  let proof g := &general (Map.Sorted.convert.into.list &m1) (Map.Sorted.empty Tuple.compare).
-  leibniz &z in &g.
-  match (Nat0.Fast.addition.identity
-          (List.summation Nat0.Fast.add Nat0.Fast.Zero
-            (fun (p1 : Product Tuple Nat0.Fast) .
-              List.summation Nat0.Fast.add Nat0.Fast.Zero
-                (fun (p2 : Product Tuple Nat0.Fast) .
-                  Nat0.Fast.mul (&f (&h (Product.first p1) (Product.first p2)))
-                    (Nat0.Fast.mul (Product.second p1) (Product.second p2)))
-                (Map.Sorted.convert.into.list &m2))
-            (Map.Sorted.convert.into.list &m1))) with | l _ end.
-  leibniz &l in &g.
-  ipso &g.
-Qed.
-
 Module weighting. (* Multiplicity.weighting *)
 
 (* The weighted sum of a convolution, summed over its left side: each tuple
@@ -1954,7 +1834,11 @@ Theorem left
             m1).
 Proof.
   intros f h m1 m2.
-  leibniz (weighting &f &h &m1 &m2) in |- *.
+  leibniz
+    (Map.Sorted.Annotated.sum.weighting.convolution (plus := Nat0.Fast.add)
+      (zero := Nat0.Fast.Zero) (times := Nat0.Fast.mul) (one := Nat0.Fast.Positive Nat.Fast.Unity)
+      (compare' := Tuple.compare) &f &h &m1 &m2)
+    in |- *.
   leibniz
     (Map.Sorted.Annotated.sum.scaling (plus := Nat0.Fast.add) Nat0.Fast.mul
       (fun (t1 : Tuple) .
@@ -2006,8 +1890,9 @@ Qed.
 
 (* The weighted sum of a convolution, summed over its right side: each
  * tuple of [m2] weighs, times its count, the weighted sum of [m1] under
- * its combinations with that tuple. The iterated sum of [weighting] is
- * summed in the other order.
+ * its combinations with that tuple. The iterated sum of
+ * [Map.Sorted.Annotated.sum.weighting.convolution] is summed in the other
+ * order.
  *)
 (* Multiplicity.weighting.right *)
 Theorem right
@@ -2025,7 +1910,11 @@ Theorem right
             m2).
 Proof.
   intros f h m1 m2.
-  leibniz (weighting &f &h &m1 &m2) in |- *.
+  leibniz
+    (Map.Sorted.Annotated.sum.weighting.convolution (plus := Nat0.Fast.add)
+      (zero := Nat0.Fast.Zero) (times := Nat0.Fast.mul) (one := Nat0.Fast.Positive Nat.Fast.Unity)
+      (compare' := Tuple.compare) &f &h &m1 &m2)
+    in |- *.
   lemma sw
     : List.summation Nat0.Fast.add Nat0.Fast.Zero
         (fun (p1 : Product Tuple Nat0.Fast) .
