@@ -381,9 +381,32 @@ Definition column := fun (a : Attribute) . Product.second a.
 Definition set_alias := fun (n : Ascii.String) (a : Attribute) .
   Product.introduction n (column a).
 
+(* A total order on attributes, so that a set of them can be kept sorted:
+ * the order of pairs, over the order of texts. It means nothing beyond
+ * that.
+ * Applied to two attributes, returns how the first stands to the second.
+ *)
+(* Attribute.compare *)
+(* [Attribute -> Attribute -> Comparison] *)
+Definition compare := Product.compare Ascii.String.compare Ascii.String.compare.
+
+(* The first of two attributes comes before the second in the order of
+ * [compare].
+ *)
+(* Attribute.LessThan *)
+(* [Attribute -> Attribute -> Prop] *)
+Definition LessThan := Product.LessThan Ascii.String.compare Ascii.String.compare.
+
+(* Attributes are ordered by [compare], as pairs of ordered texts are. *)
+Instance Attribute_ordered
+  : Ordered compare LessThan :=
+  Product.Product_ordered.
+
 End Attribute. (* Attribute *)
 
 Abbreviation Attribute := Attribute.T.
+
+#[export] Existing Instance Attribute.Attribute_ordered.
 
 Module Tuple. (* Tuple *)
 
@@ -405,16 +428,14 @@ Abbreviation Tuple := T.
  *)
 (* Tuple.compare *)
 (* [Tuple -> Tuple -> Comparison] *)
-Definition compare :=
-  List.compare (Product.compare (Product.compare Ascii.String.compare Ascii.String.compare) Value.compare).
+Definition compare := List.compare (Product.compare Attribute.compare Value.compare).
 
 (* The first of two tuples comes before the second in the order of
  * [compare].
  *)
 (* Tuple.LessThan *)
 (* [Tuple -> Tuple -> Prop] *)
-Definition LessThan :=
-  List.LessThan (Product.compare (Product.compare Ascii.String.compare Ascii.String.compare) Value.compare).
+Definition LessThan := List.LessThan (Product.compare Attribute.compare Value.compare).
 
 (* Tuples are ordered by [compare], as lists of ordered pairs are. *)
 Instance Tuple_ordered
