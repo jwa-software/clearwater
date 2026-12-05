@@ -618,6 +618,84 @@ Proof.
       * ipso (&IH &hc).
 Qed.
 
+(* A concatenation gives an attribute the value that its first part gives
+ * it, and only where the first part gives none the value of its second
+ * part: [find] reads the first pair of the attribute.
+ *)
+(* Tuple.finding.concatenation *)
+Theorem concatenation
+  : forall (x : Attribute) (t1 : Tuple) (t2 : Tuple),
+      find x (t1 ++ t2)%list
+      = match find x t1 with | Some v => Some v | None => find x t2 end.
+Proof.
+  intros x t1 t2.
+  match &t1 with | | q (t' by IH) end per List.induction.
+  - ipso (refl _).
+  - match &q with | y z end.
+    simpl find in |- *.
+    simpl in |- *.
+    match
+      (Product.equal_to
+        (Ordered.equal_to Ascii.String.compare, Ordered.equal_to Ascii.String.compare)%prod
+        &y &x)
+    with | | end |- e1.
+    + ipso (refl _).
+    + ipso &IH.
+Qed.
+
+(* A tuple whose attributes are all under aliases of a set gives no value
+ * to an attribute under an alias outside the set: no pair of the tuple has
+ * that attribute.
+ *)
+(* Tuple.finding.absence *)
+Theorem absence
+  : forall (s : Menge.Sorted Ascii.String.compare) (x : Attribute) (t : Tuple),
+      Covered s t -> Menge.Sorted.test.member (Attribute.alias x) s = false ->
+      find x t = None.
+Proof.
+  intros s x t.
+  match &t with | | q (t' by IH) end per List.induction.
+  - intros _ _.
+    ipso (refl _).
+  - intros hc hx.
+    match &q with | y z end.
+    simpl Covered in &hc.
+    match &hc with | hy ht end.
+    simpl find in |- *.
+    simpl in |- *.
+    let proof reflection
+      := (fun (p : Attribute) (q : Attribute) . Comparable.reflection p q).
+    simpl in &reflection.
+    match
+      (Product.equal_to
+        (Ordered.equal_to Ascii.String.compare, Ordered.equal_to Ascii.String.compare)%prod
+        &y &x)
+    with | | end |- e1.
+    + let proof eq := (modus aequans (&reflection &y &x), &e1).
+      leibniz &eq in &hy.
+      lemma hy' : Menge.Sorted.test.member (Attribute.alias &x) &s = true.
+      { ipso &hy. }
+      leibniz &hy' in &hx.
+      ex &hx quodlibet.
+    + ipso (&IH &ht &hx).
+Qed.
+
+(* A tuple of one pair gives the attribute of the pair its value. *)
+(* Tuple.finding.singleton *)
+Theorem singleton
+  : forall (b : Attribute) (v : Value),
+      find b (List.Cons (Product.introduction b v) List.Nil) = Some v.
+Proof.
+  intros b v.
+  simpl find in |- *.
+  simpl in |- *.
+  let proof reflection
+    := (fun (p : Attribute) (q : Attribute) . Comparable.reflection p q).
+  simpl in &reflection.
+  leibniz (modus aequans (&reflection &b &b), (refl &b)) in |- *.
+  ipso (refl _).
+Qed.
+
 End finding. (* Tuple.finding *)
 
 End Tuple. (* Tuple *)
