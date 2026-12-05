@@ -9,6 +9,8 @@ From Clearwater Require Import Value.
 From Clearwater Require Import Predicate.
 From Clearwater Require Import Signature.
 From Clearwater Require Import Expression.
+From Clearwater Require Import Database.
+From Clearwater Require Import Aggregation.
 From Clearwater Require Import Noninterference.
 From Clearwater Require Import Multiplicity.
 
@@ -335,6 +337,153 @@ Fixpoint profile (s : Signature) (u : Menge.Sorted Attribute.compare) (e : Expre
          ++ blame a b u keys1 keys2 k)%list
   end.
 
+(* The pass of [profile] with the number of operators it visits: the same
+ * recursion, each case adding one for its operator to the numbers of its
+ * parts. It is not run; [auditing.specification] reads from it that the
+ * check visits every operator once.
+ * [s] is the signature, [u] the grain with the grouping attributes, and [e]
+ * the expression. Returns the profile of [e] and the number of operators
+ * visited.
+ *)
+(* Admissibility.tally *)
+(* [Signature -> Menge.Sorted Attribute.compare -> Expression -> Product Profile Nat0.Fast] *)
+Fixpoint tally (s : Signature) (u : Menge.Sorted Attribute.compare) (e : Expression)
+  {struct e} : Product Profile Nat0.Fast :=
+  match e with
+  | Expression.Scan r a =>
+      Product.introduction
+        (Profile.introduction (Multiplicity.keys s e) (Multiplicity.aliases e)
+          (Multiplicity.attributes s e)
+          (List.map Obstruction.Guard (Noninterference.obstructions s e)))
+        (Nat0.Fast.Positive Nat.Fast.Unity)
+  | Expression.Filter _ e' =>
+      let t := tally s u e' in
+      let q := Product.first t in
+      Product.introduction
+        (Profile.introduction (Profile.keys q) (Profile.aliases q) (Profile.attributes q)
+          (match e' with
+           | Expression.Scan _ _ => List.map Obstruction.Guard (Noninterference.obstructions s e)
+           | _                   => Profile.obstructions q
+           end))
+        (Nat0.Fast.add (Nat0.Fast.Positive Nat.Fast.Unity) (Product.second t))
+  | Expression.Join a b e1 e2 =>
+      let t1 := tally s u e1 in
+      let t2 := tally s u e2 in
+      let q1 := Product.first t1 in
+      let q2 := Product.first t2 in
+      let keys1 := Profile.keys q1 in
+      let keys2 := Profile.keys q2 in
+      let k
+        := minimal_keys
+             ((match List.filter
+                       (fun (key : Menge.Sorted Attribute.compare) .
+                          Menge.Sorted.test.included key
+                            (Menge.Sorted.insert b (Menge.Sorted.empty Attribute.compare)))
+                       keys2 with
+               | List.Nil      => List.Nil
+               | List.Cons _ _ => keys1
+               end)
+              ++ List.bind keys1
+                   (fun (key1 : Menge.Sorted Attribute.compare) .
+                      List.map
+                        (fun (key2 : Menge.Sorted Attribute.compare) . Menge.Sorted.union key1 key2)
+                        keys2)
+              ++ (match List.filter
+                          (fun (key : Menge.Sorted Attribute.compare) .
+                             Menge.Sorted.test.included key
+                               (Menge.Sorted.insert a (Menge.Sorted.empty Attribute.compare)))
+                          keys1 with
+                  | List.Nil      => List.Nil
+                  | List.Cons _ _ => keys2
+                  end))%list in
+      Product.introduction
+        (Profile.introduction k
+          (Menge.Sorted.union (Profile.aliases q1) (Profile.aliases q2))
+          (Menge.Sorted.union (Profile.attributes q1) (Profile.attributes q2))
+          (Profile.obstructions q1 ++ Profile.obstructions q2 ++ separation a b q1 q2
+           ++ blame a b u keys1 keys2 k)%list)
+        (Nat0.Fast.add (Nat0.Fast.add (Nat0.Fast.Positive Nat.Fast.Unity) (Product.second t1))
+          (Product.second t2))
+  | Expression.Aggregate _ _ e' =>
+      let t := tally s u e' in
+      let q := Product.first t in
+      Product.introduction
+        (Profile.introduction (Multiplicity.keys s e) (Multiplicity.aliases e)
+          (Multiplicity.attributes s e) (Profile.obstructions q))
+        (Nat0.Fast.add (Nat0.Fast.Positive Nat.Fast.Unity) (Product.second t))
+  | Expression.Project c e' =>
+      let t := tally s u e' in
+      let q := Product.first t in
+      Product.introduction
+        (Profile.introduction
+          (List.filter
+            (fun (key : Menge.Sorted Attribute.compare) .
+               Menge.Sorted.test.included key (Menge.Sorted.convert.from.list Attribute.compare c))
+            (Profile.keys q))
+          (Multiplicity.aliases e) (Multiplicity.attributes s e) (Profile.obstructions q))
+        (Nat0.Fast.add (Nat0.Fast.Positive Nat.Fast.Unity) (Product.second t))
+  | Expression.Distinct e' =>
+      let t := tally s u e' in
+      let q := Product.first t in
+      Product.introduction
+        (Profile.introduction
+          (match e' with
+           | Expression.Project c _ =>
+               minimal_keys
+                 (List.Cons (Menge.Sorted.convert.from.list Attribute.compare c) (Profile.keys q))
+           | _ => Profile.keys q
+           end)
+          (Profile.aliases q) (Profile.attributes q) (Profile.obstructions q))
+        (Nat0.Fast.add (Nat0.Fast.Positive Nat.Fast.Unity) (Product.second t))
+  | Expression.SemiJoin _ _ e1 e2 =>
+      let t1 := tally s u e1 in
+      let t2 := tally s u e2 in
+      let q1 := Product.first t1 in
+      let q2 := Product.first t2 in
+      Product.introduction
+        (Profile.introduction (Profile.keys q1) (Profile.aliases q1) (Profile.attributes q1)
+          (Profile.obstructions q1
+           ++ List.filter
+                (fun (o : Obstruction) .
+                   match o with
+                   | Obstruction.Guard _ => true
+                   | _                   => false
+                   end)
+                (Profile.obstructions q2))%list)
+        (Nat0.Fast.add (Nat0.Fast.add (Nat0.Fast.Positive Nat.Fast.Unity) (Product.second t1))
+          (Product.second t2))
+  | Expression.LeftJoin a b e1 e2 =>
+      let t1 := tally s u e1 in
+      let t2 := tally s u e2 in
+      let q1 := Product.first t1 in
+      let q2 := Product.first t2 in
+      let keys1 := Profile.keys q1 in
+      let keys2 := Profile.keys q2 in
+      let k
+        := minimal_keys
+             ((match List.filter
+                       (fun (key : Menge.Sorted Attribute.compare) .
+                          Menge.Sorted.test.included key
+                            (Menge.Sorted.insert b (Menge.Sorted.empty Attribute.compare)))
+                       keys2 with
+               | List.Nil      => List.Nil
+               | List.Cons _ _ => keys1
+               end)
+              ++ List.bind keys1
+                   (fun (key1 : Menge.Sorted Attribute.compare) .
+                      List.map
+                        (fun (key2 : Menge.Sorted Attribute.compare) . Menge.Sorted.union key1 key2)
+                        keys2))%list in
+      Product.introduction
+        (Profile.introduction k
+          (Menge.Sorted.union (Profile.aliases q1) (Profile.aliases q2))
+          (Menge.Sorted.union (Profile.attributes q1) (Profile.attributes q2))
+          (Profile.obstructions q1 ++ Profile.obstructions q2 ++ separation a b q1 q2
+           ++ blame a b u keys1 keys2 k)%list)
+        (Nat0.Fast.add (Nat0.Fast.add (Nat0.Fast.Positive Nat.Fast.Unity) (Product.second t1))
+          (Product.second t2))
+  end.
+
 (* The check of a query against a signature and a grain. Only an aggregate
  * is a query that counts. Its body is passed once. The grain must be an
  * attribute of the body. The obstructions of the pass stand, except the
@@ -387,6 +536,63 @@ Definition check := fun (s : Signature) (x : Attribute) (q : Expression) .
                end
            end))%list
   | _ => List.Cons Obstruction.UnaggregatedQuery List.Nil
+  end.
+
+(* [check] with the number of operators it visits: the same steps over
+ * [tally] in place of [profile], one more for the aggregate at the top; a
+ * query that is no aggregate is decided at its top alone. It is not run;
+ * [auditing.specification] reads from it.
+ * [s] is the signature, [x] the grain and [q] the query. Returns what
+ * [check] returns and the number of operators visited.
+ *)
+(* Admissibility.audit *)
+(* [Signature -> Attribute -> Expression -> Product (List Obstruction) Nat0.Fast] *)
+Definition audit := fun (s : Signature) (x : Attribute) (q : Expression) .
+  match q with
+  | Expression.Aggregate ks gs e =>
+      let u := Menge.Sorted.convert.from.list Attribute.compare (List.Cons x ks) in
+      let t := tally s u e in
+      let p := Product.first t in
+      let counted
+        := (test.keyed (Profile.keys p) u
+            || (match List.filter
+                        (fun (g : Aggregator) . Bool.negate (Aggregator.test.idempotent g))
+                        gs with
+                | List.Nil      => true
+                | List.Cons _ _ => false
+                end))%bool in
+      let joins
+        := List.filter
+             (fun (o : Obstruction) .
+                match o with
+                | Obstruction.UnkeyedJoin _ => true
+                | _                         => false
+                end)
+             (Profile.obstructions p) in
+      Product.introduction
+        ((match Menge.Sorted.test.member x (Profile.attributes p) with
+          | true  => List.Nil
+          | false => List.Cons (Obstruction.AbsentGrain x) List.Nil
+          end)
+         ++ List.filter
+              (fun (o : Obstruction) .
+                 match o with
+                 | Obstruction.UnkeyedJoin _ => Bool.negate counted
+                 | _                         => true
+                 end)
+              (Profile.obstructions p)
+         ++ (match counted with
+             | true  => List.Nil
+             | false =>
+                 match joins with
+                 | List.Nil      => List.Cons Obstruction.UnkeyedBody List.Nil
+                 | List.Cons _ _ => List.Nil
+                 end
+             end))%list
+        (Nat0.Fast.add (Nat0.Fast.Positive Nat.Fast.Unity) (Product.second t))
+  | _ =>
+      Product.introduction (List.Cons Obstruction.UnaggregatedQuery List.Nil)
+        (Nat0.Fast.Positive Nat.Fast.Unity)
   end.
 
 (* The rules, which [check] decides: a query is admissible for a signature
@@ -2440,5 +2646,177 @@ Proof.
 Qed.
 
 End checking. (* Admissibility.checking *)
+
+Module auditing. (* Admissibility.auditing *)
+
+(* One pass: [audit] returns what [check] returns, and over an aggregate it
+ * visits exactly as many operators as the query has, so [check] visits
+ * each operator once. That [check] ends on every query needs no theorem:
+ * every function here is total.
+ *)
+(* Admissibility.auditing.specification *)
+Theorem specification
+  : forall (s : Signature) (x : Attribute) (q : Expression),
+      Product.first (audit s x q) = check s x q
+      /\ (forall (ks : List Attribute) (gs : List Aggregator) (e : Expression),
+            q = Expression.Aggregate ks gs e -> Product.second (audit s x q) = Expression.size q).
+Proof.
+  (* [tally] computes the profile of [profile] and counts the operators. *)
+  lemma tallying
+    : forall (s : Signature) (u : Menge.Sorted Attribute.compare) (e : Expression),
+        Product.first (tally s u e) = profile s u e /\ Product.second (tally s u e) = Expression.size e.
+  { intros s u e.
+    match &e with
+    | Scan r a
+    | Filter p (e' by IH)
+    | Join a b (e1 by IH1) (e2 by IH2)
+    | Aggregate ks gs (e' by IH)
+    | Project c (e' by IH)
+    | Distinct (e' by IH)
+    | SemiJoin a b (e1 by IH1) (e2 by IH2)
+    | LeftJoin a b (e1 by IH1) (e2 by IH2)
+    end per Expression.induction.
+    - ipso (conjoin (refl _), (refl _)).
+    - match &IH with | f n end.
+      simpl in |- *.
+      leibniz &f, &n in |- *.
+      ipso (conjoin (refl _), (refl _)).
+    - match &IH1 with | f1 n1 end.
+      match &IH2 with | f2 n2 end.
+      simpl in |- *.
+      leibniz &f1, &n1, &f2, &n2 in |- *.
+      ipso (conjoin (refl _), (refl _)).
+    - match &IH with | f n end.
+      simpl in |- *.
+      leibniz &f, &n in |- *.
+      ipso (conjoin (refl _), (refl _)).
+    - match &IH with | f n end.
+      simpl in |- *.
+      leibniz &f, &n in |- *.
+      ipso (conjoin (refl _), (refl _)).
+    - match &IH with | f n end.
+      simpl in |- *.
+      leibniz &f, &n in |- *.
+      ipso (conjoin (refl _), (refl _)).
+    - match &IH1 with | f1 n1 end.
+      match &IH2 with | f2 n2 end.
+      simpl in |- *.
+      leibniz &f1, &n1, &f2, &n2 in |- *.
+      ipso (conjoin (refl _), (refl _)).
+    - match &IH1 with | f1 n1 end.
+      match &IH2 with | f2 n2 end.
+      simpl in |- *.
+      leibniz &f1, &n1, &f2, &n2 in |- *.
+      ipso (conjoin (refl _), (refl _)). }
+  intros s x q.
+  match &q with
+  | r a
+  | p e
+  | a b e1 e2
+  | ks gs e
+  | c e
+  | e
+  | a b e1 e2
+  | a b e1 e2
+  end.
+  - divide et impera.
+    + ipso (refl _).
+    + intros ks gs e h.
+      ex &h quodlibet.
+  - divide et impera.
+    + ipso (refl _).
+    + intros ks gs e0 h.
+      ex &h quodlibet.
+  - divide et impera.
+    + ipso (refl _).
+    + intros ks gs e h.
+      ex &h quodlibet.
+  - match
+      (&tallying &s (Menge.Sorted.convert.from.list Attribute.compare (List.Cons &x &ks)) &e)
+    with | f n end.
+    divide et impera.
+    + simpl in |- *.
+      leibniz &f in |- *.
+      ipso (refl _).
+    + intros ks' gs' e' h.
+      simpl in |- *.
+      leibniz &n in |- *.
+      ipso (refl _).
+  - divide et impera.
+    + ipso (refl _).
+    + intros ks gs e0 h.
+      ex &h quodlibet.
+  - divide et impera.
+    + ipso (refl _).
+    + intros ks gs e0 h.
+      ex &h quodlibet.
+  - divide et impera.
+    + ipso (refl _).
+    + intros ks gs e h.
+      ex &h quodlibet.
+  - divide et impera.
+    + ipso (refl _).
+    + intros ks gs e h.
+      ex &h quodlibet.
+Qed.
+
+End auditing. (* Admissibility.auditing *)
+
+(* What the check guarantees of a query it accepts, both properties at
+ * once. Invalid records do not change the result: on two databases whose
+ * valid parts coincide the query computes coinciding relations
+ * ([Noninterference.counting]). And no key of the grain is counted twice
+ * within a group: on a database that fits the signature, the grain with
+ * the grouping attributes is a key of the body, or every aggregate is
+ * [MIN] or [MAX] and the query computes over the body what it computes
+ * over its [Distinct] ([Multiplicity.uniqueness]). Both follow from
+ * [checking.specification].
+ *)
+(* Admissibility.soundness *)
+Theorem soundness
+  : forall (s : Signature) (x : Attribute) (ks : List Attribute) (gs : List Aggregator)
+      (e : Expression),
+      check s x (Expression.Aggregate ks gs e) = List.Nil ->
+      (forall (d1 : Database Nat0.Fast) (d2 : Database Nat0.Fast),
+         Signature.Aliased s ->
+         Database.Aliased Nat0.Fast.Zero d1 -> Database.Aliased Nat0.Fast.Zero d2 ->
+         Database.Coincident Nat0.Fast.Zero
+           (Database.valid_part Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) s d1)
+           (Database.valid_part Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) s d2) ->
+         Map.Sorted.Annotated.Coincident Nat0.Fast.Zero
+           (Expression.evaluate Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+             (Nat0.Fast.Positive Nat.Fast.Unity) Aggregation.evaluate d1
+             (Expression.Aggregate ks gs e))
+           (Expression.evaluate Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+             (Nat0.Fast.Positive Nat.Fast.Unity) Aggregation.evaluate d2
+             (Expression.Aggregate ks gs e)))
+      /\ (forall (d : Database Nat0.Fast),
+            Database.Fits Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) s d ->
+            Database.Aliased Nat0.Fast.Zero d ->
+            Database.Relation.Key Nat0.Fast.add Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)
+              (Menge.Sorted.convert.from.list Attribute.compare (List.Cons x ks))
+              (Expression.evaluate Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+                (Nat0.Fast.Positive Nat.Fast.Unity) Aggregation.evaluate d e)
+            \/ ((forall (g : Aggregator),
+                   gs contains_member g -> Aggregator.test.idempotent g = true)
+                /\ Map.Sorted.Annotated.Coincident Nat0.Fast.Zero
+                     (Expression.evaluate Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+                       (Nat0.Fast.Positive Nat.Fast.Unity) Aggregation.evaluate d
+                       (Expression.Aggregate ks gs e))
+                     (Expression.evaluate Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+                       (Nat0.Fast.Positive Nat.Fast.Unity) Aggregation.evaluate d
+                       (Expression.Aggregate ks gs (Expression.Distinct e))))).
+Proof.
+  intros s x ks gs e h.
+  modus aequans (checking.specification &s &x (Expression.Aggregate &ks &gs &e)), &h |- a.
+  match &a with | hm rest end.
+  match &rest with | ho rest2 end.
+  match &rest2 with | hp hu end.
+  divide et impera.
+  - intros d1 d2 hsa h1 h2 hv.
+    ipso (Noninterference.counting &s &d1 &d2 (Expression.Aggregate &ks &gs &e) &hsa &h1 &h2 &ho &hv).
+  - intros d hf ha.
+    ipso (Multiplicity.uniqueness &s &d &ks &gs &e &x &hf &ha &hp &hu).
+Qed.
 
 End Admissibility. (* Admissibility *)

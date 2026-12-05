@@ -128,6 +128,27 @@ Definition induction
         | LeftJoin a b e1 e2  => left_join a b e1 (go e1) e2 (go e2)
         end.
 
+(* The number of operators of an expression, each counted once: one for
+ * the operator at the top and the operators of what it is over.
+ * [e] is the expression. Returns the number.
+ *)
+(* Expression.size *)
+(* [Expression -> Nat0.Fast] *)
+Fixpoint size (e : Expression) {struct e} : Nat0.Fast :=
+  match e with
+  | Scan _ _          => Nat0.Fast.Positive Nat.Fast.Unity
+  | Filter _ e'       => Nat0.Fast.add (Nat0.Fast.Positive Nat.Fast.Unity) (size e')
+  | Join _ _ e1 e2    =>
+      Nat0.Fast.add (Nat0.Fast.add (Nat0.Fast.Positive Nat.Fast.Unity) (size e1)) (size e2)
+  | Aggregate _ _ e'  => Nat0.Fast.add (Nat0.Fast.Positive Nat.Fast.Unity) (size e')
+  | Project _ e'      => Nat0.Fast.add (Nat0.Fast.Positive Nat.Fast.Unity) (size e')
+  | Distinct e'       => Nat0.Fast.add (Nat0.Fast.Positive Nat.Fast.Unity) (size e')
+  | SemiJoin _ _ e1 e2 =>
+      Nat0.Fast.add (Nat0.Fast.add (Nat0.Fast.Positive Nat.Fast.Unity) (size e1)) (size e2)
+  | LeftJoin _ _ e1 e2 =>
+      Nat0.Fast.add (Nat0.Fast.add (Nat0.Fast.Positive Nat.Fast.Unity) (size e1)) (size e2)
+  end.
+
 (* What an expression computes on a database: a relation annotated in the
  * semiring of the database, in the natural numbers how often each tuple of
  * the result occurs. A scan reads the relation and sets the alias of the
