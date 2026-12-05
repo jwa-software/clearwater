@@ -2,8 +2,9 @@
 ; SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 ; The code around the extracted checker. No theorem speaks of it: it reads a
-; query, hands the checker an expression, and decides nothing itself.
+; query, hands the checker an expression, runs an accepted query on
+; PostgreSQL, and decides nothing itself.
 
 (library
  (name clearwater_trusted)
- (libraries clearwater_extraction pg_query yojson))
+ (libraries clearwater_extraction pg_query postgresql yojson))

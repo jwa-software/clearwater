@@ -2,23 +2,45 @@
  * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
  *)
 
-(* The command line: [clearwater check --signature FILE --grain ALIAS.COLUMN
-   [QUERY]]. The signature is read from [FILE]; the grain is the attribute
-   that one counted row stands for, written with an alias of the query; the
-   query is [QUERY], or the standard input when [QUERY] is left out, so that
-   a query of several lines can be piped in. The verdict goes to the standard
-   output and the exit status says it too: 0 accepted, 1 rejected, 2 when the
-   command, the grain or the signature could not be used, so that a script
-   can tell a rejected query from a broken call. *)
+(* The command line:
 
-(* The line printed when the arguments are not of the form above. *)
-let usage = "usage: clearwater check --signature FILE --grain ALIAS.COLUMN [QUERY]"
+     clearwater check --signature FILE [--interpretation FILE] --grain ALIAS.COLUMN [QUERY]
+     clearwater run --signature FILE --interpretation FILE --grain ALIAS.COLUMN [QUERY]
+
+   [check] gives the verdict on the query; [run] gives it too and, when the
+   query is accepted, runs it on PostgreSQL and prints its rows. The
+   signature is read from the file after [--signature], the interpretation
+   from the one after [--interpretation]; the grain is the attribute that
+   one counted row stands for, written with an alias of the query; the query
+   is [QUERY], or the standard input when [QUERY] is left out, so that a
+   query of several lines can be piped in. The verdict goes to the standard
+   output and the exit status says it too: 0 accepted, 1 rejected, 2 when the
+   command, the grain, the signature or the interpretation could not be
+   used, 3 when PostgreSQL did not run an accepted query, so that a script
+   can tell a rejected query from a broken call. The rows of [run] follow
+   the verdict: a line of the names of the columns, then a line for each
+   row, the values apart by tabs and [NULL] written as NULL; a value that
+   holds a tab or a line break is printed as it is. *)
+
+(* The lines printed when the arguments are not of the forms above. *)
+let usage =
+  Stdlib.String.concat
+    "\n"
+    [ "usage: clearwater check --signature FILE [--interpretation FILE] --grain \
+       ALIAS.COLUMN [QUERY]"
+    ; "       clearwater run --signature FILE --interpretation FILE --grain ALIAS.COLUMN \
+       [QUERY]"
+    ]
+;;
 
 (* Runs the command line.
    [arguments] are the arguments of the program, its own name first, as
    [Sys.argv] holds them. Returns the exit status. *)
 let main arguments =
-  let run path text query =
+  (* [check]: [path] is the signature, [interpretation_path] the
+     interpretation if one is given, [text] the grain and [query] the
+     query. Returns the exit status. *)
+  let check_query path interpretation_path text query =
     match Command.read_grain text with
     | None ->
       prerr_endline ("clearwater: the grain " ^ text ^ " is not of the form ALIAS.COLUMN");
@@ -29,19 +51,86 @@ let main arguments =
          prerr_endline ("clearwater: the signature " ^ path ^ " was not read: " ^ message);
          2
        | Ok signature ->
-         (match Command.check signature grain query with
-          | Command.Accepted ->
-            print_endline "accepted";
-            0
-          | Command.Rejected reasons ->
+         let interpretation =
+           match interpretation_path with
+           | None -> Ok None
+           | Some p ->
+             (match Interpretation.read p with
+              | Ok i -> Ok (Some i)
+              | Error message ->
+                Error ("the interpretation " ^ p ^ " was not read: " ^ message))
+         in
+         (match interpretation with
+          | Error message ->
+            prerr_endline ("clearwater: " ^ message);
+            2
+          | Ok interpretation ->
+            (match Command.check ?interpretation signature grain query with
+             | Command.Accepted ->
+               print_endline "accepted";
+               0
+             | Command.Rejected reasons ->
+               print_endline "rejected";
+               List.iter (fun reason -> print_endline ("  " ^ reason)) reasons;
+               1)))
+  in
+  (* [run]: [path] is the signature, [interpretation_path] the
+     interpretation, [text] the grain and [query] the query. Returns the
+     exit status. *)
+  let run_query path interpretation_path text query =
+    match Command.read_grain text with
+    | None ->
+      prerr_endline ("clearwater: the grain " ^ text ^ " is not of the form ALIAS.COLUMN");
+      2
+    | Some grain ->
+      (match Declaration.read path, Interpretation.read interpretation_path with
+       | Error message, _ ->
+         prerr_endline ("clearwater: the signature " ^ path ^ " was not read: " ^ message);
+         2
+       | _, Error message ->
+         prerr_endline
+           ("clearwater: the interpretation "
+            ^ interpretation_path
+            ^ " was not read: "
+            ^ message);
+         2
+       | Ok signature, Ok interpretation ->
+         (match Command.run signature interpretation grain query with
+          | Command.Rejected reasons, _ ->
             print_endline "rejected";
             List.iter (fun reason -> print_endline ("  " ^ reason)) reasons;
-            1))
+            1
+          | Command.Accepted, Some (Ok { Command.columns; rows }) ->
+            print_endline "accepted";
+            print_endline (Stdlib.String.concat "\t" columns);
+            List.iter
+              (fun row ->
+                 print_endline
+                   (Stdlib.String.concat
+                      "\t"
+                      (List.map (Option.value ~default:"NULL") row)))
+              rows;
+            0
+          | Command.Accepted, Some (Error message) ->
+            print_endline "accepted";
+            prerr_endline ("clearwater: PostgreSQL did not run the query: " ^ message);
+            3
+          (* [Command.run] gives an outcome for every accepted query. *)
+          | Command.Accepted, None -> 3))
   in
   match Array.to_list arguments with
   | [ _; "check"; "--signature"; path; "--grain"; text ] ->
-    run path text (In_channel.input_all stdin)
-  | [ _; "check"; "--signature"; path; "--grain"; text; query ] -> run path text query
+    check_query path None text (In_channel.input_all stdin)
+  | [ _; "check"; "--signature"; path; "--grain"; text; query ] ->
+    check_query path None text query
+  | [ _; "check"; "--signature"; path; "--interpretation"; i; "--grain"; text ] ->
+    check_query path (Some i) text (In_channel.input_all stdin)
+  | [ _; "check"; "--signature"; path; "--interpretation"; i; "--grain"; text; query ] ->
+    check_query path (Some i) text query
+  | [ _; "run"; "--signature"; path; "--interpretation"; i; "--grain"; text ] ->
+    run_query path i text (In_channel.input_all stdin)
+  | [ _; "run"; "--signature"; path; "--interpretation"; i; "--grain"; text; query ] ->
+    run_query path i text query
   | _ ->
     prerr_endline usage;
     2

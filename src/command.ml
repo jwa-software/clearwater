@@ -96,13 +96,14 @@ let describe obstruction =
 ;;
 
 (* The verdict on a query.
-   [signature] is the signature that the query is checked against, [grain]
-   the attribute that one counted row stands for, and [text] the query in
-   SQL. Returns [Accepted], or [Rejected] of why the query was not
-   elaborated, with the byte offset of the part at fault where it is known,
-   or of every obstruction that the check found. *)
-let check signature grain text =
-  match Elaboration.elaborate text with
+   [interpretation] says which relation each table of the query holds, if
+   one is given; [signature] is the signature that the query is checked
+   against, [grain] the attribute that one counted row stands for, and
+   [text] the query in SQL. Returns [Accepted], or [Rejected] of why the
+   query was not elaborated, with the byte offset of the part at fault where
+   it is known, or of every obstruction that the check found. *)
+let check ?interpretation signature grain text =
+  match Elaboration.elaborate ?interpretation text with
   | Error { Elaboration.message; location = None } -> Rejected [ message ]
   | Error { Elaboration.message; location = Some n } ->
     Rejected [ Printf.sprintf "%s (at byte %d)" message n ]
@@ -110,4 +111,64 @@ let check signature grain text =
     (match Admissibility.check signature grain expression with
      | [] -> Accepted
      | obstructions -> Rejected (Stdlib.List.map describe obstructions))
+;;
+
+(* What PostgreSQL returned for a query: the names of its columns, and its
+   rows, each value as the text in which PostgreSQL writes it, [None] for
+   [NULL]. *)
+type result_set =
+  { columns : string list
+  ; rows : string option list list
+  }
+
+(* The longest that one query may run, in the form of PostgreSQL's setting
+   of the same name. *)
+let statement_timeout = "30s"
+
+(* The verdict on a query and, when it is accepted, what PostgreSQL returns
+   for it. A rejected query is not run. An accepted one runs as it came in,
+   on a connection that libpq makes from its environment ([PGHOST],
+   [PGDATABASE], [~/.pgpass], ...), so that no file of this program holds a
+   password. Three settings go with the connection rather than into the
+   text: the namespace of the interpretation as the search path, so that
+   the tables of the query are the ones that it names; every transaction
+   read-only; and [statement_timeout]. libpq runs every statement of a text
+   that holds several; elaboration takes exactly one, so an accepted text
+   is one [SELECT].
+   [signature], [interpretation], [grain] and [text] are as for [check].
+   Returns the verdict, with [None] when the query was rejected, or with
+   [Some] of the result set, or of the message of PostgreSQL when the
+   connection or the query failed. *)
+let run signature interpretation grain text =
+  match check ~interpretation signature grain text with
+  | Rejected _ as verdict -> verdict, None
+  | Accepted ->
+    let outcome =
+      try
+        let connection =
+          new Postgresql.connection
+            ~options:
+              (Printf.sprintf
+                 "-c search_path=%s -c default_transaction_read_only=on -c \
+                  statement_timeout=%s"
+                 interpretation.Interpretation.namespace
+                 statement_timeout)
+            ()
+        in
+        Fun.protect
+          ~finally:(fun () -> connection#finish)
+          (fun () ->
+             let result = connection#exec ~expect:[ Postgresql.Tuples_ok ] text in
+             let width = result#nfields in
+             Ok
+               { columns = Stdlib.List.init width result#fname
+               ; rows =
+                   Stdlib.List.init result#ntuples (fun i ->
+                     Stdlib.List.init width (fun j ->
+                       if result#getisnull i j then None else Some (result#getvalue i j)))
+               })
+      with
+      | Postgresql.Error e -> Error (Postgresql.string_of_error e)
+    in
+    Accepted, Some outcome
 ;;
