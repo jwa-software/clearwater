@@ -499,6 +499,21 @@ Fixpoint Aliased (r : Ascii.String) (t : Tuple) : Prop :=
   | List.Cons q t' => Attribute.alias (Product.first q) = r /\ Aliased r t'
   end.
 
+(* Every attribute of a tuple is under one of a set of aliases, as every
+ * attribute of a tuple of a query is under the alias of a relation that
+ * the query reads.
+ * [s] is the set of aliases and [t] the tuple. Holds when each pair of [t]
+ * has an attribute whose alias is in [s].
+ *)
+(* Tuple.Covered *)
+(* [Menge.Sorted Ascii.String.compare -> Tuple -> Prop] *)
+Fixpoint Covered (s : Menge.Sorted Ascii.String.compare) (t : Tuple) : Prop :=
+  match t with
+  | List.Nil       => Verum
+  | List.Cons q t' =>
+      Menge.Sorted.test.member (Attribute.alias (Product.first q)) s = true /\ Covered s t'
+  end.
+
 Module finding. (* Tuple.finding *)
 
 (* Setting one alias on a tuple and on an attribute does not change the
