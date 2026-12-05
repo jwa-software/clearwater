@@ -7,11 +7,11 @@
  (names elaboration_test declaration_test)
  (libraries clearwater_trusted clearwater_extraction))
 
-; The test of the command line runs the installed executable, as a user
-; would.
+; The tests of the command line and of the MCP server run the installed
+; executable, as a user or a client would.
 
 (cram
- (applies_to cli)
+ (applies_to cli mcp)
  (deps %{bin:clearwater}))
 
 ; The test of the proofs compiles a file against the checked theories, so

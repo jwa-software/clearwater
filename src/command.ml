@@ -212,3 +212,38 @@ let run ?exemption signature interpretation grain text =
     in
     verdict, Some outcome
 ;;
+
+(* What became of a query, in lines, the same on both ways in: the verdict;
+   the reasons of a rejection, each indented; a line naming the exemption
+   and its reason when a rejected query ran on one; and, when the query ran,
+   a line of the names of the columns and a line for each row, the values
+   apart by tabs and [NULL] written as NULL. A value that holds a tab or a
+   line break is given as it is. A failure of PostgreSQL is not among the
+   lines; each way in says it in its own place.
+   [exemption] is the exemption given, if any, and [verdict] and [outcome]
+   are what [run] returned. Returns the lines. *)
+let report ?exemption verdict outcome =
+  let head =
+    match verdict with
+    | Accepted -> [ "accepted" ]
+    | Rejected reasons ->
+      ("rejected" :: Stdlib.List.map (fun reason -> "  " ^ reason) reasons)
+      @
+        (match outcome, exemption with
+        | Some _, Some e -> [ "exempted by a person: " ^ e.Exemption.reason ]
+        | _ -> [])
+  in
+  let rows =
+    match outcome with
+    | Some (Ok { columns; rows }) ->
+      Stdlib.String.concat "\t" columns
+      :: Stdlib.List.map
+           (fun row ->
+              Stdlib.String.concat
+                "\t"
+                (Stdlib.List.map (Stdlib.Option.value ~default:"NULL") row))
+           rows
+    | Some (Error _) | None -> []
+  in
+  head @ rows
+;;
