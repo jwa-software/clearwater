@@ -2,14 +2,14 @@
  * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
  *)
 
-From JW Require Import Core.All.
-From JW Require Import Types.All.
-From JW Require Import Coding.Text.All.
+From Principia Require Import Core.All.
+From Principia Require Import Types.All.
+From Principia Require Import Coding.Text.All.
 From Clearwater Require Import Value.
 
 Local Unset Elimination Schemes.
 
-Local Open Scope jw_container_scope.
+Local Open Scope principia_container_scope.
 
 Module Operand. (* Operand *)
 
@@ -129,7 +129,7 @@ Abbreviation Operand := Operand.T.
 Module Comparator. (* Comparator *)
 
 (* The six comparisons of SQL, [=], [<>], [<], [<=], [>] and [>=], named as
- * JW names the tests of an order.
+ * Principia names the tests of an order.
  *)
 (* Comparator.T *)
 Inductive T : Type :=

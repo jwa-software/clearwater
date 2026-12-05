@@ -2,9 +2,9 @@
  * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
  *)
 
-From JW Require Import Core.All.
-From JW Require Import Types.All.
-From JW Require Import Coding.Text.All.
+From Principia Require Import Core.All.
+From Principia Require Import Types.All.
+From Principia Require Import Coding.Text.All.
 From Clearwater Require Import Value.
 From Clearwater Require Import Predicate.
 

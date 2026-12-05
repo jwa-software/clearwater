@@ -14,7 +14,7 @@
 open Clearwater
 
 (* An OCaml character as the byte of its code, the highest bit first.
-   [c] is the character. Returns the byte, as JW's extraction test builds
+   [c] is the character. Returns the byte, as Principia's extraction test builds
    it. *)
 let byte_of_char c =
   let bit i = if (Char.code c lsr i) land 1 = 1 then Bit.One else Bit.Zero in

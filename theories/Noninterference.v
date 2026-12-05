@@ -2,9 +2,9 @@
  * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
  *)
 
-From JW Require Import Core.All.
-From JW Require Import Types.All.
-From JW Require Import Coding.Text.All.
+From Principia Require Import Core.All.
+From Principia Require Import Types.All.
+From Principia Require Import Coding.Text.All.
 From Clearwater Require Import Value.
 From Clearwater Require Import Predicate.
 From Clearwater Require Import Signature.
@@ -14,7 +14,7 @@ From Clearwater Require Import Aggregation.
 
 Local Unset Elimination Schemes.
 
-Local Open Scope jw_container_scope.
+Local Open Scope principia_container_scope.
 
 (* The first property: a query does not depend on the records that a
  * signature calls invalid. This file holds what stands in its way and the

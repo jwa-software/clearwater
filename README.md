@@ -11,11 +11,11 @@ A query that a language model writes for a database can run without an error and
 - **a record that the data marks as invalid** (a refuted diagnosis, a cancelled order) cannot change its result;
 - **no key of the declared grain** -- what one counted row stands for -- is counted more than once within a group.
 
-A rejection names what stands in the way, so that the query can be written again. The rules that decide are stated in Rocq, on the library [JW](https://github.com/jwa-software/JW), and the program that runs is extracted from them to OCaml.
+A rejection names what stands in the way, so that the query can be written again. The rules that decide are stated in Rocq, on the library [Principia](https://github.com/jwa-software/rocq-principia), and the program that runs is extracted from them to OCaml.
 
 ## Build
 
-`make deps` adds the opam repository of jwa-software to the active switch and installs the dependencies into it, among them Rocq 9.3 and JW; it needs opam 2.2 or later. `make` then builds everything; the other targets are listed at the head of the `Makefile`.
+`make deps` adds the opam repository of jwa-software to the active switch and installs the dependencies into it, among them Rocq 9.3 and Principia; it needs opam 2.2 or later. `make` then builds everything; the other targets are listed at the head of the `Makefile`.
 
 ## License
 
