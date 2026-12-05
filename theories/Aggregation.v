@@ -297,6 +297,312 @@ Proof.
           (Map.Sorted.Annotated.pushing.forward.congruence _ _ _ &h))).
 Qed.
 
+(* Aggregates of [MIN] and [MAX] alone see only which tuples a relation
+ * holds, not how often: they give the same over the relation in which every
+ * count is cut down to one. That relation is what [Distinct] computes, so
+ * such a query gives the same over [Distinct e] as over [e], and needs no
+ * key to count each tuple once.
+ *)
+(* Aggregation.evaluation.support *)
+Theorem support
+  : forall (ks : List Attribute) (gs : List Aggregator) (m : Database.Relation.T Nat0.Fast),
+      (forall (g : Aggregator),
+        (gs contains_member g)%container -> Aggregator.test.idempotent g = true) ->
+      Map.Sorted.Annotated.Coincident Nat0.Fast.Zero
+        (evaluate ks gs m)
+        (evaluate ks gs
+          (Map.Sorted.Annotated.map
+            (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) m)).
+Proof.
+  let proof z
+    := (modus aequans
+         (@Support.indicator.specification _
+           Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _ _
+           Nat0.Fast.Zero),
+         (Identity.reflexivity Nat0.Fast.Zero)).
+  (* The pairs of a mapped map are the pairs of the map, mapped. Principia
+   * states this of [Tree.Binary] and [Map.Sorted.values], not of the pairs
+   * of a [Map.Sorted]. *)
+  lemma listing
+    : forall (f : Nat0.Fast -> Nat0.Fast) (n : Database.Relation.T Nat0.Fast),
+        Map.Sorted.convert.into.list (Map.Sorted.map f n)
+        = List.map (Product.map.second f) (Map.Sorted.convert.into.list n).
+  { intros f n.
+    match &n with | introduction t p end.
+    simpl Map.Sorted.map, Map.Sorted.convert.into.list, Map.Sorted.convert.into.avl in |- *.
+    leibniz
+      (Tree.Avl.mapping.commutation.conversion.tree (Product.map.second &f) &t),
+      (Tree.Binary.conversion.mapping (Product.map.second &f) (Tree.Avl.convert.into.tree &t))
+      in |- *.
+    quod idem est. }
+  (* In an idempotent monoid a tuple held [n] times, for [n] not zero,
+   * contributes what it contributes once, so every total is the same over
+   * the relation with its counts cut down to one. *)
+  lemma totals
+    : forall (A : Type) (op : A -> A -> A) (e : A) (M : Monoid op e) (I : Idempotent op)
+        (c : Tuple -> A) (ks : List Attribute) (n : Database.Relation.T Nat0.Fast) (u : Tuple),
+        total op e c ks n u
+        = total op e c ks
+            (Map.Sorted.Annotated.map
+              (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) n)
+            u.
+  { intros A op e M I c ks n u.
+    simpl total in |- *.
+    leibniz
+      (Map.Sorted.Annotated.accumulation.specification (plus := &op) (zero := &e)
+        (Tuple.project &ks) (fun (t : Tuple) (k : Nat0.Fast) . Power.nat0.fast &op &e k (&c t))
+        &n (Map.Sorted.empty Tuple.compare) &u),
+      (Map.Sorted.Annotated.accumulation.specification (plus := &op) (zero := &e)
+        (Tuple.project &ks) (fun (t : Tuple) (k : Nat0.Fast) . Power.nat0.fast &op &e k (&c t))
+        (Map.Sorted.Annotated.map
+          (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) &n)
+        (Map.Sorted.empty Tuple.compare) &u)
+      in |- *.
+    simpl Map.Sorted.Annotated.map in |- *.
+    leibniz
+      (&listing (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) &n),
+      (List.summation.mapping &op &e
+        (fun (p : Product Tuple Nat0.Fast) .
+          Support.iverson &e (Power.nat0.fast &op &e (Product.second p) (&c (Product.first p)))
+            (Ordered.equal_to Tuple.compare (Tuple.project &ks (Product.first p)) &u))
+        (Product.map.second
+          (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)))
+        (Map.Sorted.convert.into.list &n))
+      in |- *.
+    lemma summands
+      : forall (p : Product Tuple Nat0.Fast),
+          (Map.Sorted.convert.into.list &n contains_member p)%container ->
+          Support.iverson &e (Power.nat0.fast &op &e (Product.second p) (&c (Product.first p)))
+            (Ordered.equal_to Tuple.compare (Tuple.project &ks (Product.first p)) &u)
+          = Support.iverson &e
+              (Power.nat0.fast &op &e
+                (Product.second
+                  (Product.map.second
+                    (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) p))
+                (&c (Product.first
+                  (Product.map.second
+                    (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) p))))
+              (Ordered.equal_to Tuple.compare
+                (Tuple.project &ks
+                  (Product.first
+                    (Product.map.second
+                      (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity))
+                      p)))
+                &u).
+    { intros p _.
+      match &p with | introduction t k end.
+      simpl Product.map.second, Product.first, Product.second in |- *.
+      leibniz (Power.nat0.fast.support (op := &op) (e := &e) (&c &t) &k) in |- *.
+      quod idem est. }
+    leibniz
+      (List.summation.extensionality &op &e _ _ (Map.Sorted.convert.into.list &n) &summands)
+      in |- *.
+    ipso (Identity.reflexivity _). }
+  (* [MIN] and [MAX] add up in [Ordered.min] and [Ordered.max] with an
+   * identity adjoined, which are idempotent; the other aggregators are
+   * ruled out by the test. *)
+  lemma values
+    : forall (g : Aggregator) (ks : List Attribute) (n : Database.Relation.T Nat0.Fast)
+        (u : Tuple),
+        Aggregator.test.idempotent g = true ->
+        value g ks n u
+        = value g ks
+            (Map.Sorted.Annotated.map
+              (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) n)
+            u.
+  { intros g ks n u h.
+    match &g with | | x | x | x | x end.
+    - simpl in &h.
+      ex &h quodlibet.
+    - simpl in &h.
+      ex &h quodlibet.
+    - simpl in &h.
+      ex &h quodlibet.
+    - simpl value in |- *.
+      leibniz
+        (&totals _ (Option.adjoin (Ordered.min Value.compare)) None _ _
+          (fun (t : Tuple) .
+            match Tuple.find &x t with
+            | Some Value.Null => None
+            | Some v          => Some v
+            | None            => None
+            end)
+          &ks &n &u)
+        in |- *.
+      quod idem est.
+    - simpl value in |- *.
+      leibniz
+        (&totals _ (Option.adjoin (Ordered.max Value.compare)) None _ _
+          (fun (t : Tuple) .
+            match Tuple.find &x t with
+            | Some Value.Null => None
+            | Some v          => Some v
+            | None            => None
+            end)
+          &ks &n &u)
+        in |- *.
+      quod idem est. }
+  lemma rows
+    : forall (gs : List Aggregator) (ks : List Attribute) (n : Database.Relation.T Nat0.Fast)
+        (i : Nat0.Fast) (u : Tuple),
+        (forall (g : Aggregator),
+          (gs contains_member g)%container -> Aggregator.test.idempotent g = true) ->
+        results i gs ks n u
+        = results i gs ks
+            (Map.Sorted.Annotated.map
+              (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) n)
+            u.
+  { intros gs ks n.
+    match &gs with | | g (gs' by IH) end per List.induction.
+    - intros i u _.
+      simpl in |- *.
+      quod idem est.
+    - intros i u h.
+      lemma hg : Aggregator.test.idempotent &g = true.
+      { ipso (&h &g (disjoin (Identity.reflexivity &g), _)). }
+      lemma ht
+        : forall (g' : Aggregator),
+            (&gs' contains_member g')%container -> Aggregator.test.idempotent g' = true.
+      { intros g' k.
+        ipso (&h &g' (disjoin _, &k)). }
+      simpl in |- *.
+      leibniz
+        (&values &g &ks &n &u &hg), (&IH (Nat0.Fast.Positive (Nat0.Fast.successor &i)) &u &ht)
+        in |- *.
+      quod idem est. }
+  (* A count and its indicator are both zero or both not. *)
+  lemma indicators
+    : forall (x : Nat0.Fast),
+        Support.test Nat0.Fast.Zero x
+        = Support.test Nat0.Fast.Zero
+            (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity) x).
+  { intro x.
+    match &x with | | p end.
+    - ipso (Identity.reflexivity _).
+    - ipso (Identity.reflexivity _). }
+  (* Two relations that hold the same tuples, whatever the counts, have
+   * the same indicators. *)
+  lemma lifting
+    : forall (n1 : Database.Relation.T Nat0.Fast) (n2 : Database.Relation.T Nat0.Fast),
+        (forall (t : Tuple),
+          Support.test Nat0.Fast.Zero (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t n1)
+          = Support.test Nat0.Fast.Zero (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t n2)) ->
+        Map.Sorted.Annotated.Coincident Nat0.Fast.Zero
+          (Map.Sorted.Annotated.map
+            (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) n1)
+          (Map.Sorted.Annotated.map
+            (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) n2).
+  { intros n1 n2 hn.
+    simpl Map.Sorted.Annotated.Coincident in |- *.
+    intro k.
+    leibniz
+      (Map.Sorted.Annotated.mapping.specification Nat0.Fast.Zero Nat0.Fast.Zero
+        (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) &k &n1 &z),
+      (Map.Sorted.Annotated.mapping.specification Nat0.Fast.Zero Nat0.Fast.Zero
+        (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) &k &n2 &z)
+      in |- *.
+    simpl Support.indicator in |- *.
+    leibniz (&hn &k) in |- *.
+    quod idem est. }
+  lemma positivity : ~ (Nat0.Fast.Positive Nat.Fast.Unity = Nat0.Fast.Zero).
+  { intro e.
+    ex &e quodlibet. }
+  (* A sum of counts is zero exactly when both counts are, since no count
+   * is negative: whether it is zero is read from whether its terms are. *)
+  lemma step
+    : forall (a : Nat0.Fast) (b : Nat0.Fast) (c : Nat0.Fast) (d : Nat0.Fast),
+        Support.test Nat0.Fast.Zero a = Support.test Nat0.Fast.Zero c ->
+        Support.test Nat0.Fast.Zero b = Support.test Nat0.Fast.Zero d ->
+        Support.test Nat0.Fast.Zero (Nat0.Fast.add a b)
+        = Support.test Nat0.Fast.Zero (Nat0.Fast.add c d).
+  { intros a b c d r1 r2.
+    match
+      (Support.testing.homomorphism (add := Nat0.Fast.add) (zero := Nat0.Fast.Zero)
+        (mul := Nat0.Fast.mul) (one := Nat0.Fast.Positive Nat.Fast.Unity) &positivity)
+    with | ha _ end.
+    match &ha with | ad _ end.
+    leibniz (&ad &a &b), (&ad &c &d), &r1, &r2 in |- *.
+    quod idem est. }
+  (* Pushed forward along functions that agree everywhere, two relations
+   * that hold the same tuples give two that hold the same tuples. *)
+  lemma supports
+    : forall (h1 : Tuple -> Tuple) (h2 : Tuple -> Tuple)
+        (n1 : Database.Relation.T Nat0.Fast) (n2 : Database.Relation.T Nat0.Fast),
+        (forall (t : Tuple), h1 t = h2 t) ->
+        (forall (t : Tuple),
+          Support.test Nat0.Fast.Zero (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t n1)
+          = Support.test Nat0.Fast.Zero (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t n2)) ->
+        forall (u : Tuple),
+          Support.test Nat0.Fast.Zero
+            (Map.Sorted.Annotated.annotation Nat0.Fast.Zero u
+              (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare h1 n1))
+          = Support.test Nat0.Fast.Zero
+              (Map.Sorted.Annotated.annotation Nat0.Fast.Zero u
+                (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+                  h2 n2)).
+  { intros h1 h2 n1 n2 hh hn u.
+    lemma middle
+      : Support.test Nat0.Fast.Zero
+          (Map.Sorted.Annotated.annotation Nat0.Fast.Zero &u
+            (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare &h1 &n1))
+        = Support.test Nat0.Fast.Zero
+            (Map.Sorted.Annotated.annotation Nat0.Fast.Zero &u
+              (Map.Sorted.Annotated.push.forward Nat0.Fast.add Nat0.Fast.Zero Tuple.compare
+                &h1 &n2)).
+    { ipso
+        (Map.Sorted.Annotated.pushing.forward.monotonicity
+          (plus := Nat0.Fast.add) (zero := Nat0.Fast.Zero) (times := Nat0.Fast.mul)
+          (one := Nat0.Fast.Positive Nat.Fast.Unity)
+          (fun (a : Nat0.Fast) (c : Nat0.Fast) .
+            Support.test Nat0.Fast.Zero a = Support.test Nat0.Fast.Zero c)
+          &h1 &n1 &n2 &u (Identity.reflexivity _) &step &hn). }
+    lemma e
+      : forall (t : Tuple),
+          &h1 t = &h2 t \/ Map.Sorted.Annotated.annotation Nat0.Fast.Zero t &n2 = Nat0.Fast.Zero.
+    { intro t.
+      ipso (disjoin (&hh &t), _). }
+    let proof extension
+      := (@Map.Sorted.Annotated.pushing.forward.extensionality _ _ _ _ _ _ Tuple.compare _ _
+           Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul (Nat0.Fast.Positive Nat.Fast.Unity) _
+           &h1 &h2 &n2 &e).
+    leibniz &middle, (&extension &u) in |- *.
+    quod idem est. }
+  intros ks gs m h.
+  (* [m] and its indicator hold the same tuples. *)
+  lemma base
+    : forall (t : Tuple),
+        Support.test Nat0.Fast.Zero (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t &m)
+        = Support.test Nat0.Fast.Zero
+            (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t
+              (Map.Sorted.Annotated.map
+                (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) &m)).
+  { intro t.
+    leibniz
+      (Map.Sorted.Annotated.mapping.specification Nat0.Fast.Zero Nat0.Fast.Zero
+        (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) &t &m &z)
+      in |- *.
+    ipso (&indicators _). }
+  match &ks with | | a ks' end.
+  - simpl evaluate in |- *.
+    leibniz (&rows &gs List.Nil &m (Nat0.Fast.Positive Nat.Fast.Unity) List.Nil &h) in |- *.
+    ipso (Map.Sorted.Annotated.coincidence.reflexivity _ _).
+  - (* Grouping projects and then appends the values of the aggregators; both
+     * steps keep which tuples are held, and the indicator then forgets the
+     * counts. *)
+    simpl evaluate in |- *.
+    ipso
+      (&lifting _ _
+        (&supports _ _ _ _
+          (fun (t : Tuple) .
+            congru (fun (r : Tuple) . (t ++ r)%list),
+              (&rows &gs (List.Cons &a &ks') &m (Nat0.Fast.Positive Nat.Fast.Unity) t &h))
+          (&supports (Tuple.project (List.Cons &a &ks')) (Tuple.project (List.Cons &a &ks'))
+            &m
+            (Map.Sorted.Annotated.map
+              (Support.indicator Nat0.Fast.Zero (Nat0.Fast.Positive Nat.Fast.Unity)) &m)
+            (fun (t : Tuple) . Identity.reflexivity _) &base))).
+Qed.
+
 End evaluation. (* Aggregation.evaluation *)
 
 End Aggregation. (* Aggregation *)
