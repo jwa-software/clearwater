@@ -50,16 +50,23 @@ let read_grain text =
 ;;
 
 (* What an obstruction means, in the words of SQL. A filter directly above a
-   scan is where elaboration puts the conditions of [WHERE] and [ON] that
-   speak of that scan's alias alone, so a missing guard is said of [WHERE].
+   scan is where elaboration puts the conditions that speak of that scan's
+   alias alone: those of [WHERE] and of the [ON] of an inner join, and for
+   the right side of a left join those of its [ON] only, since a condition
+   of [WHERE] on that side stays above the join. An obstruction does not say
+   on which side of a join its scan is, so a missing guard names both
+   places, the second as the exception, so that a validity already written
+   in [WHERE] is not read as being in its place.
    [obstruction] is the obstruction. Returns one sentence, which names the
    relation, its alias and its columns as the query writes them. *)
 let describe obstruction =
   match obstruction with
   | Admissibility.Obstruction.Guard (Noninterference.Obstruction.UnguardedScan (r, a)) ->
     Printf.sprintf
-      "%s as %s: WHERE does not include its validity, written on %s"
+      "%s as %s: its validity, written on %s, must be a condition of WHERE; when %s is \
+       on the right side of a LEFT JOIN, of that join's ON instead"
       (ocaml_string r)
+      (ocaml_string a)
       (ocaml_string a)
       (ocaml_string a)
   | Admissibility.Obstruction.Guard (Noninterference.Obstruction.UndeclaredRelation r) ->

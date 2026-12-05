@@ -104,12 +104,152 @@ let () =
                               (Predicate.IsDistinctFrom
                                  (column "patient" "status", text "active")) ) ) )
               , scan "patient" "patient" ) ) )
+    ; ( "the count of type 2 diabetes with EXISTS, as Illustration.rewritten"
+      , "SELECT COUNT(*) FROM patient p WHERE EXISTS (SELECT 1 FROM condition c JOIN \
+         condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = p.id AND \
+         c.verification_status IS DISTINCT FROM 'refuted' AND cc.code IN ('E11', \
+         '44054006'))"
+      , Expression.Aggregate
+          ( []
+          , [ Aggregator.Count ]
+          , Expression.SemiJoin
+              ( attribute "p" "id"
+              , attribute "c" "patient_id"
+              , scan "patient" "p"
+              , Expression.Join
+                  ( attribute "c" "id"
+                  , attribute "cc" "condition_id"
+                  , Expression.Filter
+                      ( Predicate.IsDistinctFrom
+                          (column "c" "verification_status", text "refuted")
+                      , scan "condition" "c" )
+                  , Expression.Filter
+                      ( Predicate.Or
+                          ( compare Comparator.EqualTo (column "cc" "code") (text "E11")
+                          , compare
+                              Comparator.EqualTo
+                              (column "cc" "code")
+                              (text "44054006") )
+                      , scan "condition_coding" "cc" ) ) ) ) )
+    ; ( "an IN over a subquery"
+      , "SELECT COUNT(*) FROM patient p WHERE p.id IN (SELECT c.patient_id FROM \
+         condition c WHERE c.verification_status IS DISTINCT FROM 'refuted')"
+      , Expression.Aggregate
+          ( []
+          , [ Aggregator.Count ]
+          , Expression.SemiJoin
+              ( attribute "p" "id"
+              , attribute "c" "patient_id"
+              , scan "patient" "p"
+              , Expression.Filter
+                  ( Predicate.IsDistinctFrom
+                      (column "c" "verification_status", text "refuted")
+                  , scan "condition" "c" ) ) ) )
+    ; ( "a LEFT JOIN, with conditions of ON and of WHERE on both sides"
+      , "SELECT p.id, COUNT(*) FROM patient p LEFT JOIN condition c ON c.patient_id = \
+         p.id AND c.verification_status IS DISTINCT FROM 'refuted' WHERE p.id > 3 AND \
+         c.code = 'E11' GROUP BY p.id"
+      , Expression.Aggregate
+          ( [ attribute "p" "id" ]
+          , [ Aggregator.Count ]
+          , Expression.Filter
+              ( compare Comparator.EqualTo (column "c" "code") (text "E11")
+              , Expression.LeftJoin
+                  ( attribute "p" "id"
+                  , attribute "c" "patient_id"
+                  , Expression.Filter
+                      ( compare Comparator.GreaterThan (column "p" "id") (number 3)
+                      , scan "patient" "p" )
+                  , Expression.Filter
+                      ( Predicate.IsDistinctFrom
+                          (column "c" "verification_status", text "refuted")
+                      , scan "condition" "c" ) ) ) ) )
+    ; ( "an inner join after a LEFT JOIN, with a condition of WHERE on its right side"
+      , "SELECT COUNT(*) FROM patient p LEFT JOIN condition c ON c.patient_id = p.id \
+         JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.code = 'E11'"
+      , Expression.Aggregate
+          ( []
+          , [ Aggregator.Count ]
+          , Expression.Join
+              ( attribute "c" "id"
+              , attribute "cc" "condition_id"
+              , Expression.Filter
+                  ( compare Comparator.EqualTo (column "c" "code") (text "E11")
+                  , Expression.LeftJoin
+                      ( attribute "p" "id"
+                      , attribute "c" "patient_id"
+                      , scan "patient" "p"
+                      , scan "condition" "c" ) )
+              , scan "condition_coding" "cc" ) ) )
+    ; ( "a COUNT with DISTINCT"
+      , "SELECT COUNT(DISTINCT c.patient_id) FROM condition c WHERE \
+         c.verification_status IS DISTINCT FROM 'refuted'"
+      , Expression.Aggregate
+          ( []
+          , [ Aggregator.Count ]
+          , Expression.Distinct
+              (Expression.Project
+                 ( [ attribute "c" "patient_id" ]
+                 , Expression.Filter
+                     ( Predicate.Not (Predicate.IsNull (column "c" "patient_id"))
+                     , Expression.Filter
+                         ( Predicate.IsDistinctFrom
+                             (column "c" "verification_status", text "refuted")
+                         , scan "condition" "c" ) ) )) ) )
     ]
   in
   let rejected =
-    [ ( "a LEFT JOIN"
-      , "SELECT COUNT(*) FROM patient p LEFT JOIN condition c ON c.patient_id = p.id"
-      , "inner JOIN" )
+    [ ( "a RIGHT JOIN"
+      , "SELECT COUNT(*) FROM patient p RIGHT JOIN condition c ON c.patient_id = p.id"
+      , "an inner JOIN and a LEFT JOIN" )
+    ; ( "a condition of the ON of a LEFT JOIN on its left side"
+      , "SELECT COUNT(*) FROM patient p LEFT JOIN condition c ON c.patient_id = p.id AND \
+         p.id > 3"
+      , "must speak of its right side" )
+    ; ( "a NOT EXISTS"
+      , "SELECT COUNT(*) FROM patient p WHERE NOT EXISTS (SELECT 1 FROM condition c \
+         WHERE c.patient_id = p.id)"
+      , "not under NOT or OR" )
+    ; ( "a NOT IN over a subquery"
+      , "SELECT COUNT(*) FROM patient p WHERE p.id NOT IN (SELECT c.patient_id FROM \
+         condition c)"
+      , "not under NOT or OR" )
+    ; ( "an EXISTS under OR"
+      , "SELECT COUNT(*) FROM patient p WHERE p.id = 1 OR EXISTS (SELECT 1 FROM \
+         condition c WHERE c.patient_id = p.id)"
+      , "not under NOT or OR" )
+    ; ( "an EXISTS that does not speak of the query"
+      , "SELECT COUNT(*) FROM patient p WHERE EXISTS (SELECT 1 FROM condition c)"
+      , "needs one equality" )
+    ; ( "an EXISTS on two equalities with the query"
+      , "SELECT COUNT(*) FROM patient p WHERE EXISTS (SELECT 1 FROM condition c WHERE \
+         c.patient_id = p.id AND c.id = p.id)"
+      , "more than one equality" )
+    ; ( "an aggregate in the SELECT of an EXISTS"
+      , "SELECT COUNT(*) FROM patient p WHERE EXISTS (SELECT COUNT(*) FROM condition c \
+         WHERE c.patient_id = p.id)"
+      , "constants and columns only" )
+    ; ( "an alias bound in the query and in a subquery"
+      , "SELECT COUNT(*) FROM condition c WHERE EXISTS (SELECT 1 FROM condition c WHERE \
+         c.id = c.patient_id)"
+      , "bound both in the query and in a subquery" )
+    ; ( "an IN whose subquery speaks of the query"
+      , "SELECT COUNT(*) FROM patient p WHERE p.id IN (SELECT c.patient_id FROM \
+         condition c WHERE c.id = p.id)"
+      , "may not speak of the query" )
+    ; ( "a subquery with GROUP BY"
+      , "SELECT COUNT(*) FROM patient p WHERE p.id IN (SELECT c.patient_id FROM \
+         condition c GROUP BY c.patient_id)"
+      , "not taken in a subquery" )
+    ; ( "a COUNT with DISTINCT and GROUP BY"
+      , "SELECT c.code, COUNT(DISTINCT c.patient_id) FROM condition c GROUP BY c.code"
+      , "not taken with GROUP BY" )
+    ; ( "a COUNT with DISTINCT beside another aggregate"
+      , "SELECT COUNT(DISTINCT p.id), COUNT(*) FROM patient p"
+      , "the one aggregate of a query" )
+    ; ( "a SUM with DISTINCT"
+      , "SELECT SUM(DISTINCT p.id) FROM patient p"
+      , "with DISTINCT is not taken" )
     ; ( "a UNION"
       , "SELECT COUNT(*) FROM patient p UNION SELECT COUNT(*) FROM condition c"
       , "UNION" )
@@ -122,9 +262,6 @@ let () =
     ; ( "two relations in FROM"
       , "SELECT COUNT(*) FROM patient p, condition c WHERE c.patient_id = p.id"
       , "FROM must hold one item" )
-    ; ( "a COUNT with DISTINCT"
-      , "SELECT COUNT(DISTINCT p.id) FROM patient p"
-      , "agg_distinct" )
     ; "a COUNT of a column", "SELECT COUNT(p.id) FROM patient p", "count is not taken"
     ; ( "a query with no aggregate"
       , "SELECT p.id FROM patient p GROUP BY p.id"
