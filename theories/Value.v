@@ -582,6 +582,42 @@ Proof.
       * ipso (modus ponens &IH, &ht).
 Qed.
 
+(* A projection keeps what the tuple gives each attribute it keeps: the
+ * value, or [Null] where the tuple gives none, as [project] reads it.
+ *)
+(* Tuple.finding.projection *)
+Theorem projection
+  : forall (c : List Attribute) (x : Attribute) (t : Tuple),
+      List.Contains x c ->
+      find x (project c t) = Some (match find x t with | Some v => v | None => Value.Null end).
+Proof.
+  intros c x t.
+  match &c with | | y (c' by IH) end per List.induction.
+  - intro h.
+    simpl in &h.
+    ex &h quodlibet.
+  - intro h.
+    simpl find, project in |- *.
+    simpl in |- *.
+    let proof reflection
+      := (fun (p : Attribute) (q : Attribute) . Comparable.reflection p q).
+    simpl in &reflection.
+    match
+      (Product.equal_to
+        (Ordered.equal_to Ascii.String.compare, Ordered.equal_to Ascii.String.compare)%prod
+        &y &x)
+    with | | end |- e1.
+    + let proof eq := (modus aequans (&reflection &y &x), &e1).
+      leibniz &eq in |- *.
+      ipso (refl _).
+    + simpl in &h.
+      match &h with | ex | hc end.
+      * leibniz &ex in &e1.
+        leibniz (modus aequans (&reflection &y &y), (refl &y)) in &e1.
+        ex &e1 quodlibet.
+      * ipso (&IH &hc).
+Qed.
+
 End finding. (* Tuple.finding *)
 
 End Tuple. (* Tuple *)
