@@ -28,6 +28,27 @@ Inductive T : Type :=
 
 Abbreviation Aggregator := T.
 
+Module test. (* Aggregator.test *)
+
+(* Whether an aggregator adds up in an idempotent monoid, where adding a
+ * value to itself gives the value again: [MIN] and [MAX]. Such an
+ * aggregator gives the same over a relation whatever the counts of its
+ * tuples, so long as no count becomes zero.
+ * [g] is the aggregator. Returns [true] for [Minimum] and [Maximum].
+ *)
+(* Aggregator.test.idempotent *)
+(* [Aggregator -> Bool] *)
+Definition idempotent := fun (g : T) .
+  match g with
+  | Count     => false
+  | Sum _     => false
+  | Average _ => false
+  | Minimum _ => true
+  | Maximum _ => true
+  end.
+
+End test. (* Aggregator.test *)
+
 End Aggregator. (* Aggregator *)
 
 Abbreviation Aggregator := Aggregator.T.
