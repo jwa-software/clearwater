@@ -90,6 +90,28 @@ Definition left_join
               m2)))
       m1).
 
+(* The attributes [b] are a key of [m]: projected onto [b], [m] is a set,
+ * which [Distinct] leaves as it is. In the natural numbers no two tuples
+ * of [m] agree on [b], and none is held twice. The projection takes the
+ * attributes in the order of the set.
+ * [plus], [zero] and [one] are those of the semiring, [b] the attributes
+ * and [m] the relation. Holds when the projection of [m] onto [b]
+ * coincides with its [Distinct].
+ *)
+(* Database.Relation.Key *)
+(* [forall {K : Type}, Comparable K -> (K -> K -> K) -> K -> K ->
+ *   Menge.Sorted Attribute.compare -> T K -> Prop]
+ *)
+Definition Key
+  := fun {K : Type} {C : Comparable K} (plus : K -> K -> K) (zero : K) (one : K)
+      (b : Menge.Sorted Attribute.compare) (m : T K) .
+  Map.Sorted.Annotated.Coincident zero
+    (Map.Sorted.Annotated.pushforward plus zero Tuple.compare
+      (Tuple.project (Menge.Sorted.convert.into.list b)) m)
+    (Map.Sorted.Annotated.map (Support.indicator zero one)
+      (Map.Sorted.Annotated.pushforward plus zero Tuple.compare
+        (Tuple.project (Menge.Sorted.convert.into.list b)) m)).
+
 Module semijoin. (* Database.Relation.semijoin *)
 
 (* Coinciding relations give coinciding semijoins. *)
@@ -278,6 +300,29 @@ Definition Coincident := fun {K : Type} (zero : K) (d1 : Database K) (d2 : Datab
 Definition Aliased := fun {K : Type} (zero : K) (d : Database K) .
   forall (r : Ascii.String) (t : Tuple),
     Tuple.Aliased r t \/ Map.Sorted.Annotated.annotation zero t (d r) = zero.
+
+(* A database fits a signature: every relation that the signature gives a
+ * key has that column as a key, named with the name of the relation as
+ * its alias, as the tuples of the relation are. In the natural numbers no
+ * two records of such a relation share their key, and none is there
+ * twice.
+ * [plus], [zero] and [one] are those of the semiring, [s] the signature and
+ * [d] the database. Holds when each relation of [d] that has a key in [s]
+ * has it as a [Relation.Key].
+ *)
+(* Database.Fits *)
+(* [forall {K : Type}, Comparable K -> (K -> K -> K) -> K -> K ->
+ *   Signature -> Database K -> Prop]
+ *)
+Definition Fits
+  := fun {K : Type} {C : Comparable K} (plus : K -> K -> K) (zero : K) (one : K) (s : Signature)
+      (d : Database K) .
+  forall (r : Ascii.String) (rel : Signature.Relation.T) (k : Ascii.String),
+    Signature.find r s = Some rel ->
+    Signature.Relation.key rel = Some k ->
+    Relation.Key plus zero one
+      (Menge.Sorted.insert (Product.introduction r k) (Menge.Sorted.empty Attribute.compare))
+      (d r).
 
 End Database. (* Database *)
 
