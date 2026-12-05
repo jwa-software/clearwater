@@ -148,6 +148,44 @@ Fixpoint aliases (e : Expression) {struct e} : Menge.Sorted Ascii.String.compare
       Menge.Sorted.union (aliases e1) (aliases e2)
   end.
 
+(* The attributes of an expression, which a grain is one of: each column of
+ * a scanned relation under the alias of the scan, carried up; a semijoin
+ * has those of its left side, a projection the attributes it keeps, and an
+ * aggregate its grouping attributes. The values of the aggregators are
+ * named by position under the empty alias; a grain names a tuple counted,
+ * never one of them, so they are left out. A scan of a relation that the
+ * signature does not declare has none.
+ * [s] is the signature and [e] the expression. Returns the set of the
+ * attributes.
+ *)
+(* Multiplicity.attributes *)
+(* [Signature -> Expression -> Menge.Sorted Attribute.compare] *)
+Fixpoint attributes (s : Signature) (e : Expression) {struct e} : Menge.Sorted Attribute.compare :=
+  match e with
+  | Expression.Scan r a =>
+      match Signature.find r s with
+      | None     => Menge.Sorted.empty Attribute.compare
+      | Some rel =>
+          Menge.Sorted.convert.from.list Attribute.compare
+            (List.map (fun (c : Ascii.String) . Product.introduction a c)
+              (Signature.Relation.attributes rel))
+      end
+  | Expression.Filter _ e' =>
+      attributes s e'
+  | Expression.Join _ _ e1 e2 =>
+      Menge.Sorted.union (attributes s e1) (attributes s e2)
+  | Expression.Aggregate ks _ _ =>
+      Menge.Sorted.convert.from.list Attribute.compare ks
+  | Expression.Project c _ =>
+      Menge.Sorted.convert.from.list Attribute.compare c
+  | Expression.Distinct e' =>
+      attributes s e'
+  | Expression.SemiJoin _ _ e1 _ =>
+      attributes s e1
+  | Expression.LeftJoin _ _ e1 e2 =>
+      Menge.Sorted.union (attributes s e1) (attributes s e2)
+  end.
+
 Module test. (* Multiplicity.test *)
 
 (* Whether the two sides of every join of an expression are kept apart: no
