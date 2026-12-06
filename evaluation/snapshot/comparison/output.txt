@@ -1,0 +1,44 @@
+PostgreSQL 18.3
+how often each part of the algebra occurs in the queries:
+  aggregator Average: 2470
+  aggregator Count: 2399
+  aggregator CountOf: 4026
+  aggregator Maximum: 2469
+  aggregator Minimum: 4921
+  aggregator Sum: 2404
+  operator Aggregate: 10000
+  operator Distinct: 1514
+  operator Filter: 15345
+  operator Join: 9247
+  operator LeftJoin: 3965
+  operator Project: 1514
+  operator Scan: 26585
+  operator SemiJoin: 3373
+  pair Aggregate > Distinct: 1514
+  pair Aggregate > Filter: 1273
+  pair Aggregate > Join: 3544
+  pair Aggregate > LeftJoin: 840
+  pair Aggregate > Scan: 693
+  pair Aggregate > SemiJoin: 2136
+  pair Distinct > Project: 1514
+  pair Filter > LeftJoin: 1838
+  pair Filter > Scan: 13507
+  pair Join > Filter: 9038
+  pair Join > Join: 1981
+  pair Join > LeftJoin: 438
+  pair Join > Scan: 7037
+  pair LeftJoin > Filter: 3060
+  pair LeftJoin > Join: 849
+  pair LeftJoin > LeftJoin: 206
+  pair LeftJoin > Scan: 3815
+  pair Project > Filter: 218
+  pair Project > Join: 643
+  pair Project > LeftJoin: 151
+  pair Project > Scan: 127
+  pair Project > SemiJoin: 375
+  pair SemiJoin > Filter: 1756
+  pair SemiJoin > Join: 2230
+  pair SemiJoin > LeftJoin: 492
+  pair SemiJoin > Scan: 1406
+  pair SemiJoin > SemiJoin: 862
+compared 20000 results: 2929 queries accepted, 7071 rejected; invalid records watched 2929 times, keys 1242 times; 0 problems
