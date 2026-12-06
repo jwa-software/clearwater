@@ -1,0 +1,5 @@
+{ "namespace": "clearwater_comparison",
+  "relations": [
+    { "name": "patient", "table": "patient" },
+    { "name": "condition", "table": "condition" },
+    { "name": "condition_coding", "table": "condition_coding" } ] }

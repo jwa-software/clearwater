@@ -1,0 +1,9 @@
+; SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
+; SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+; The comparison of the semantics with PostgreSQL. It needs a database, so
+; make test does not run it; make compare does. make builds it.
+
+(executable
+ (name comparison)
+ (libraries clearwater_trusted clearwater_extraction postgresql))
