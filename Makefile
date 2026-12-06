@@ -20,6 +20,13 @@
 #   make record-comparison
 #                   run make compare and keep its output, with a record of
 #                   the run, in evaluation/results/comparison-seed-N/
+#   make data       generate the patients of the evaluation with Synthea,
+#                   as CSV in evaluation/data/csv/; needs a JDK, 17 or
+#                   newer, and the network the first time
+#   make load       load them into the schema fhir of the database that
+#                   libpq's environment names, which is dropped and made
+#                   again, and add the records marked invalid and the
+#                   second codings; needs psql
 #
 # The dune commands run under `opam exec`, so that the tools of the active
 # switch are used also in a shell with no `opam env`.
@@ -32,7 +39,20 @@ SEED ?= 1
 ROUNDS ?= 200
 QUERIES ?= 50
 
-.PHONY: build test lint fmt fmt-check clean opam deps compare record-comparison
+# The release of Synthea that make data runs, the SHA-256 of its jar, and
+# how many living patients it writes. make data uses SEED as well, for both
+# of Synthea's seeds.
+SYNTHEA_VERSION := 4.0.0
+SYNTHEA_SHA256 := ed43c20ad40ba5c3bc724503a5af032715fe3c491620b766148e7c2361e6ecc1
+POPULATION ?= 1000
+
+# The shares, in percent, of the records that make load marks invalid, and
+# of the diagnoses listed in evaluation/codings.csv to which it adds a
+# second coding. make load uses SEED as well, for the choice of both.
+INVALID_SHARE ?= 5
+CODING_SHARE ?= 10
+
+.PHONY: build test lint fmt fmt-check clean opam deps compare record-comparison data load
 
 build:
 	$(OPAM_EXEC) dune build
@@ -106,3 +126,36 @@ record-comparison:
 	  > evaluation/results/comparison-seed-$(SEED)/output.txt \
 	  || { cat evaluation/results/comparison-seed-$(SEED)/output.txt; exit 1; }
 	cat evaluation/results/comparison-seed-$(SEED)/output.txt
+
+# The jar is fetched once, under another name, and takes its own name only
+# when its checksum is right, so that a broken download is never run.
+evaluation/data/synthea-$(SYNTHEA_VERSION).jar:
+	mkdir -p evaluation/data
+	curl --fail --location --output $@.part \
+	  https://github.com/synthetichealth/synthea/releases/download/v$(SYNTHEA_VERSION)/synthea-with-dependencies.jar
+	echo "$(SYNTHEA_SHA256)  $@.part" | sha256sum --check --quiet
+	mv $@.part $@
+
+# Every setting that the output depends on is fixed: both seeds, the date
+# that counts as today and the date at which the simulation ends, and one
+# thread, since with more the rows come out in another order. The whole
+# history of each patient is kept. Four files are written, and nothing in
+# FHIR.
+data: evaluation/data/synthea-$(SYNTHEA_VERSION).jar
+	java -jar $< \
+	  -s $(SEED) -cs $(SEED) -r 20260101 -e 20260101 -p $(POPULATION) \
+	  --generate.thread_pool_size=1 \
+	  --exporter.baseDirectory=evaluation/data/ \
+	  --exporter.years_of_history=0 \
+	  --exporter.csv.export=true \
+	  --exporter.csv.included_files=patients.csv,encounters.csv,conditions.csv,medications.csv \
+	  --exporter.fhir.export=false \
+	  --exporter.hospital.fhir.export=false \
+	  --exporter.practitioner.fhir.export=false \
+	  --exporter.metadata.export=false
+
+# -X leaves out the user's ~/.psqlrc, which could change the output.
+load:
+	psql -X -v ON_ERROR_STOP=1 -v seed=$(SEED) \
+	  -v invalid_share=$(INVALID_SHARE) -v coding_share=$(CODING_SHARE) \
+	  -f evaluation/load.sql

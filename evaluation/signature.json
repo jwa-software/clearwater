@@ -1,0 +1,15 @@
+{ "relations": [
+    { "name": "patient", "columns": ["id", "birth_date", "gender"], "key": "id" },
+    { "name": "encounter",
+      "columns": ["id", "patient_id", "class", "status"],
+      "key": "id",
+      "validity": "encounter.status IS DISTINCT FROM 'entered-in-error' AND encounter.status IS DISTINCT FROM 'cancelled'" },
+    { "name": "condition",
+      "columns": ["id", "patient_id", "encounter_id", "onset", "verification_status"],
+      "key": "id",
+      "validity": "condition.verification_status IS DISTINCT FROM 'refuted' AND condition.verification_status IS DISTINCT FROM 'entered-in-error'" },
+    { "name": "condition_coding", "columns": ["condition_id", "system", "code", "display"] },
+    { "name": "medication_request",
+      "columns": ["id", "patient_id", "encounter_id", "code", "display", "status"],
+      "key": "id",
+      "validity": "medication_request.status IS DISTINCT FROM 'entered-in-error'" } ] }

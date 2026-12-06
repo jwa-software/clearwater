@@ -1,0 +1,11 @@
+snomed,system,code,display
+271737000,ICD10,D64.9,"Anemia, unspecified"
+162864005,ICD10,E66.9,"Obesity, unspecified"
+59621000,ICD10,I10,Essential (primary) hypertension
+414545008,ICD10,I25.9,"Chronic ischemic heart disease, unspecified"
+55822004,ICD10,E78.5,"Hyperlipidemia, unspecified"
+127013003,ICD10,E11.21,Type 2 diabetes mellitus with diabetic nephropathy
+44054006,ICD10,E11.9,Type 2 diabetes mellitus without complications
+233678006,ICD10,J45.909,"Unspecified asthma, uncomplicated"
+433144002,ICD10,N18.30,"Chronic kidney disease, stage 3 unspecified"
+239873007,ICD10,M17.9,"Osteoarthritis of knee, unspecified"

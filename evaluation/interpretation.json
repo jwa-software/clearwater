@@ -1,0 +1,7 @@
+{ "namespace": "fhir",
+  "relations": [
+    { "name": "patient", "table": "patient" },
+    { "name": "encounter", "table": "encounter" },
+    { "name": "condition", "table": "condition" },
+    { "name": "condition_coding", "table": "condition_coding" },
+    { "name": "medication_request", "table": "medication_request" } ] }

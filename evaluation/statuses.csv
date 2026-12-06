@@ -1,0 +1,4 @@
+relation,valid,invalid
+condition,confirmed,refuted
+encounter,finished,entered-in-error
+medication_request,completed,entered-in-error
