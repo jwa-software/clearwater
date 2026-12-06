@@ -1,0 +1,179 @@
+DROP SCHEMA
+CREATE SCHEMA
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+COPY 1093
+COPY 172860
+COPY 94417
+COPY 82718
+COPY 3
+COPY 10
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+INSERT 0 1093
+INSERT 0 172860
+INSERT 0 94417
+INSERT 0 94417
+INSERT 0 196
+INSERT 0 82718
+patient
+ repeated 
+----------
+        0
+(1 row)
+
+encounter
+ repeated | marked 
+----------+--------
+        0 |   8738
+(1 row)
+
+condition
+ repeated | marked 
+----------+--------
+        0 |   4762
+(1 row)
+
+condition_coding
+ added 
+-------
+   196
+(1 row)
+
+medication_request
+ repeated | marked 
+----------+--------
+        0 |   4198
+(1 row)
+
+PostgreSQL 18.3
+question 1: How many patients have type 2 diabetes? [grain p.id]
+  right: accepted, 69
+  control 1: accepted, 69
+  control 2: accepted, 69
+  wrong 1 (link): rejected as expected; it gives 77, 8 more than the right query
+  wrong 2 (validity): rejected as expected; it gives 72, 3 more than the right query
+  wrong 3 (link, validity): rejected as expected; it gives 80, 11 more than the right query
+question 2: How many patients have essential hypertension? [grain p.id]
+  right: accepted, 220
+  control 1: accepted, 220
+  wrong 1 (link): rejected as expected; it gives 240, 20 more than the right query
+  wrong 2 (validity): rejected as expected; it gives 231, 11 more than the right query
+  wrong 3 (link, validity): rejected as expected; it gives 253, 33 more than the right query
+question 3: How many patients have hyperlipidemia? [grain p.id]
+  right: accepted, 98
+  control 1: accepted, 98
+  wrong 1 (link): rejected as expected; it gives 112, 14 more than the right query
+  wrong 2 (validity): rejected as expected; it gives 104, 6 more than the right query
+  wrong 3 (link, validity): rejected as expected; it gives 119, 21 more than the right query
+question 4: How many patients born before 1970 have ischemic heart disease? [grain p.id]
+  right: accepted, 116
+  control 1: accepted, 116
+  wrong 1 (link): rejected as expected; it gives 128, 12 more than the right query
+  wrong 2 (validity): rejected as expected; it gives 122, 6 more than the right query
+  wrong 3 (link, validity): rejected as expected; it gives 134, 18 more than the right query
+question 5: How many women have anemia? [grain p.id]
+  right: accepted, 238
+  control 1: accepted, 238
+  wrong 1 (link): rejected as expected; it gives 256, 18 more than the right query
+  wrong 2 (validity): rejected as expected; it gives 257, 19 more than the right query
+  wrong 3 (link, validity): rejected as expected; it gives 279, 41 more than the right query
+question 6: How many men are obese? [grain p.id]
+  right: accepted, 247
+  control 1: accepted, 247
+  wrong 1 (link): rejected as expected; it gives 275, 28 more than the right query
+  wrong 2 (validity): rejected as expected; it gives 247, as the right query does
+  wrong 3 (link, validity): rejected as expected; it gives 289, 42 more than the right query
+question 7: How many diagnoses of asthma are recorded? [grain c.id]
+  right: accepted, 68
+  control 1: accepted, 68
+  wrong 1 (link): rejected as expected; it gives 77, 9 more than the right query
+  wrong 2 (validity): rejected as expected; it gives 68, as the right query does
+  wrong 3 (link, validity): rejected as expected; it gives 77, 9 more than the right query
+question 8: How many diagnoses of chronic kidney disease, stage 3, are recorded? [grain c.id]
+  right: accepted, 62
+  control 1: accepted, 62
+  control 2: accepted, 62
+  wrong 1 (link): rejected as expected; it gives 69, 7 more than the right query
+  wrong 2 (validity): rejected as expected; it gives 66, 4 more than the right query
+  wrong 3 (link, validity): rejected as expected; it gives 73, 11 more than the right query
+question 9: How many diagnoses of osteoarthritis of the knee were made at ambulatory encounters? [grain c.id]
+  right: accepted, 47
+  control 1: accepted, 47
+  wrong 1 (link): rejected as expected; it gives 52, 5 more than the right query
+  wrong 2 (validity): rejected as expected; it gives 52, 5 more than the right query
+  wrong 3 (link, validity): rejected as expected; it gives 58, 11 more than the right query
+question 10: How many emergency encounters did patients with type 2 diabetes have? [grain e.id]
+  right: accepted, 1070
+  control 1: accepted, 1070
+  wrong 1 (link): rejected as expected; it gives 1212, 142 more than the right query
+  wrong 2 (validity): rejected as expected; it gives 1131, 61 more than the right query
+  wrong 3 (link, validity): rejected as expected; it gives 1302, 232 more than the right query
+question 11: At how many encounters was essential hypertension diagnosed? [grain e.id]
+  right: accepted, 216
+  control 1: accepted, 216
+  wrong 1 (link): rejected as expected; it gives 234, 18 more than the right query
+  wrong 2 (validity): rejected as expected; it gives 226, 10 more than the right query
+  wrong 3 (link, validity): rejected as expected; it gives 253, 37 more than the right query
+question 12: How many wellness encounters did obese patients have? [grain e.id]
+  right: accepted, 22172
+  control 1: accepted, 22172
+  wrong 1 (link): rejected as expected; it gives 25065, 2893 more than the right query
+  wrong 2 (validity): rejected as expected; it gives 23363, 1191 more than the right query
+  wrong 3 (link, validity): rejected as expected; it gives 27825, 5653 more than the right query
+question 13: At how many encounters was lisinopril 10 mg prescribed? [grain e.id]
+  right: accepted, 7986
+  control 1: accepted, 7986
+  wrong 1 (link): rejected as expected; it gives 8074, 88 more than the right query
+  wrong 2 (validity): rejected as expected; it gives 8427, 441 more than the right query
+  wrong 3 (link, validity): rejected as expected; it gives 8966, 980 more than the right query
+question 14: How many prescriptions of metformin were written for patients with type 2 diabetes? [grain m.id]
+  right: accepted, 1866
+  control 1: accepted, 1866
+  wrong 1 (link): rejected as expected; it gives 2286, 420 more than the right query
+  wrong 2 (validity): rejected as expected; it gives 1980, 114 more than the right query
+  wrong 3 (link, validity): rejected as expected; it gives 2431, 565 more than the right query
+question 15: How many prescriptions of simvastatin 10 mg were written for patients with hyperlipidemia? [grain m.id]
+  right: accepted, 1391
+  control 1: accepted, 1391
+  wrong 1 (link): rejected as expected; it gives 1680, 289 more than the right query
+  wrong 2 (validity): rejected as expected; it gives 1428, 37 more than the right query
+  wrong 3 (link, validity): rejected as expected; it gives 1840, 449 more than the right query
+question 16: How many patients were prescribed albuterol 0.83 mg/ml inhalation solution? [grain p.id]
+  right: accepted, 39
+  control 1: accepted, 39
+  wrong 1 (link): rejected as expected; it gives 1721, 1682 more than the right query
+  wrong 2 (validity): rejected as expected; it gives 39, as the right query does
+  wrong 3 (link, validity): rejected as expected; it gives 1805, 1766 more than the right query
+question 17: How many patients with essential hypertension were prescribed hydrochlorothiazide 25 mg? [grain p.id]
+  right: accepted, 125
+  control 1: accepted, 125
+  wrong 1 (link): rejected as expected; it gives 5830, 5705 more than the right query
+  wrong 2 (validity): rejected as expected; it gives 126, 1 more than the right query
+  wrong 3 (link, validity): rejected as expected; it gives 6418, 6293 more than the right query
+question 18: How many patients have both type 2 diabetes and essential hypertension? [grain p.id]
+  right: accepted, 38
+  control 1: accepted, 38
+  wrong 1 (link): rejected as expected; it gives 41, 3 more than the right query
+  wrong 2 (validity): rejected as expected; it gives 40, 2 more than the right query
+  wrong 3 (link, validity): rejected as expected; it gives 45, 7 more than the right query
+question 19: How many patients had at least one inpatient encounter? [grain p.id]
+  right: accepted, 625
+  control 1: accepted, 625
+  wrong 1 (link): rejected as expected; it gives 1665, 1040 more than the right query
+  wrong 2 (validity): rejected as expected; it gives 641, 16 more than the right query
+  wrong 3 (link, validity): rejected as expected; it gives 1764, 1139 more than the right query
+question 20: How many men born before 1960 had an emergency encounter? [grain p.id]
+  right: accepted, 90
+  control 1: accepted, 90
+  wrong 1 (link): rejected as expected; it gives 918, 828 more than the right query
+  wrong 2 (validity): rejected as expected; it gives 90, as the right query does
+  wrong 3 (link, validity): rejected as expected; it gives 961, 871 more than the right query
+20 questions: 42 of 42 right queries and controls accepted, 60 of 60 wrong queries rejected as expected, 4 of these giving the right number all the same; 0 surprises
