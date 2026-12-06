@@ -14,6 +14,11 @@
    and every query that PostgreSQL or elaboration refuses, is printed, and
    then the exit status is 1.
 
+   The output starts with the version of the PostgreSQL server and ends with
+   how often each part of the algebra occurs in the queries, which
+   [coverage] names, and the counts of the run. Nothing in it depends on
+   the time, so two runs of one seed on one server print the same.
+
    The database is the one that libpq's environment names ([PGHOST],
    [PGDATABASE], [~/.pgpass], ...). The schema [clearwater_comparison] in it
    is dropped and made again, and holds every table; its texts are compared
@@ -653,6 +658,45 @@ let model_bag interpretation database text =
             (Oracle.run database e)))
 ;;
 
+(* The names that the summary counts in an expression, to show how often
+   the queries reach each part of the algebra: each operator, as
+   [operator Join]; each operator with the one directly under it, as
+   [pair SemiJoin > Join], one for each side of a join; and each aggregator,
+   as [aggregator Count].
+   [above] is the operator directly above [e], [None] at the top, and [e]
+   the expression. Returns the names, each as often as it occurs. *)
+let rec coverage above e =
+  let operator, under, aggregators =
+    match e with
+    | Expression.Scan _ -> "Scan", [], []
+    | Expression.Filter (_, a) -> "Filter", [ a ], []
+    | Expression.Join (_, _, a, b) -> "Join", [ a; b ], []
+    | Expression.Aggregate (_, gs, a) -> "Aggregate", [ a ], gs
+    | Expression.Project (_, a) -> "Project", [ a ], []
+    | Expression.Distinct a -> "Distinct", [ a ], []
+    | Expression.SemiJoin (_, _, a, b) -> "SemiJoin", [ a; b ], []
+    | Expression.LeftJoin (_, _, a, b) -> "LeftJoin", [ a; b ], []
+  in
+  (("operator " ^ operator)
+   ::
+   (match above with
+    | Some o -> [ "pair " ^ o ^ " > " ^ operator ]
+    | None -> []))
+  @ Stdlib.List.map
+      (fun g ->
+         "aggregator "
+         ^
+         match g with
+         | Aggregator.Count -> "Count"
+         | Aggregator.CountOf _ -> "CountOf"
+         | Aggregator.Sum _ -> "Sum"
+         | Aggregator.Average _ -> "Average"
+         | Aggregator.Minimum _ -> "Minimum"
+         | Aggregator.Maximum _ -> "Maximum")
+      aggregators
+  @ Stdlib.List.concat_map (coverage (Some operator)) under
+;;
+
 let () =
   match Array.to_list Sys.argv with
   | [ _
@@ -703,6 +747,13 @@ let () =
                     | Some k -> ", PRIMARY KEY (" ^ k ^ ")"
                     | None -> ""))
               tables);
+       print_endline
+         ("PostgreSQL "
+          ^ (connection#exec ~expect:[ Postgresql.Tuples_ok ] "SHOW server_version")
+              #getvalue
+              0
+              0);
+       let occurrences = Hashtbl.create 128 in
        let compared = ref 0 in
        let accepted = ref 0 in
        let rejected = ref 0 in
@@ -714,6 +765,23 @@ let () =
          let cases =
            Stdlib.List.init (int_of_string queries) (fun _ -> random_query rng)
          in
+         (* Each query is counted once, whatever rows it then runs on. *)
+         Stdlib.List.iter
+           (fun c ->
+              match Elaboration.elaborate ~interpretation c.text with
+              | Ok e ->
+                Stdlib.List.iter
+                  (fun name ->
+                     Hashtbl.replace
+                       occurrences
+                       name
+                       (1
+                        + Stdlib.Option.value
+                            ~default:0
+                            (Hashtbl.find_opt occurrences name)))
+                  (coverage None e)
+              | Error _ -> ())
+           cases;
          let verdicts =
            Stdlib.List.map
              (fun c ->
@@ -837,6 +905,11 @@ let () =
                 (Stdlib.List.combine cases verdicts))
            [ "without invalid records", rows; "with invalid records", more ]
        done;
+       (* Sorted by name, so that two runs of one seed print the same. *)
+       print_endline "how often each part of the algebra occurs in the queries:";
+       Hashtbl.fold (fun name n l -> (name, n) :: l) occurrences []
+       |> Stdlib.List.sort compare
+       |> Stdlib.List.iter (fun (name, n) -> Printf.printf "  %s: %d\n" name n);
        Printf.printf
          "compared %d results: %d queries accepted, %d rejected; invalid records watched \
           %d times, keys %d times; %d problems\n"
