@@ -1,0 +1,11 @@
+started: 2026-12-06 16:06:46 UTC
+operating system: Linux 7.3.3-300.fc45.x86_64
+processor: Intel(R) Core(TM) Ultra 9 285H, 16 logical processors
+memory: 98262280 kB
+Rocq: The Rocq Prover, version 9.3.0
+OCaml: 5.4.1
+rocq-principia: 0.19.1, commit c650f7985074321fd7dc2389260bccd7e01c18f4
+commit: 04a0b69700d04eb3cd06da669b39fc9d51a96a26
+uncommitted changes: no
+seed: 2, rounds: 200, queries: 50
+command: make record-comparison SEED=2 ROUNDS=200 QUERIES=50, with libpq's environment naming the database
