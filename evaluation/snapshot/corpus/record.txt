@@ -1,4 +1,4 @@
-started: 2026-12-06 19:51:35 UTC
+started: 2026-12-06 22:41:33 UTC
 operating system: Linux 7.3.3-300.fc45.x86_64
 processor: Intel(R) Core(TM) Ultra 9 285H, 16 logical processors
 memory: 98262280 kB
@@ -7,7 +7,7 @@ OCaml: 5.4.1
 rocq-principia: 0.19.1, commit c650f7985074321fd7dc2389260bccd7e01c18f4
 Java: openjdk version "25.0.5.1" 2026-11-17
 Synthea: 4.0.0, jar SHA-256 ed43c20ad40ba5c3bc724503a5af032715fe3c491620b766148e7c2361e6ecc1
-commit: 849ca9b804ea6f35e1e89a2b099daba06ece178a
+commit: d165e7fc3b76afeca0e22ac628f13ed0aee3ed4e
 uncommitted changes: no
 seed: 1, population: 1000, invalid share: 5 %, coding share: 10 %
 command: make record-corpus SEED=1 POPULATION=1000 INVALID_SHARE=5 CODING_SHARE=10, with libpq's environment naming the database
