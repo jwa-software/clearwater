@@ -446,7 +446,8 @@ let random_select rng scans =
 (* A random query of the fragment, with what the watches need. The scans of
    [condition] are guarded in WHERE most of the time, now and then with a
    form of the validity that the check does not take, and their other
-   scans are tested now and then; one query in four has a subquery. The
+   scans are tested now and then; one query in four has a subquery, and one
+   in three of those a second, each linked to the scans of FROM. The
    grain is mostly the key of a scan, sometimes another column, and now and
    then an alias that FROM does not bind.
    [rng] is the state of the generator. Returns the case. *)
@@ -471,8 +472,16 @@ let random_query rng =
          if Random.State.int rng 10 < 3 then Some (random_condition rng s 0) else None)
       scans
   in
+  (* Two subqueries give a semijoin directly above another. [List.init]
+     makes them in order, so the text does not depend on the order in which
+     OCaml evaluates the elements of a list. *)
   let subqueries =
-    if Random.State.int rng 4 = 0 then [ random_subquery rng counter scans ] else []
+    Stdlib.List.init
+      (match Random.State.int rng 12 with
+       | 0 -> 2
+       | 1 | 2 -> 1
+       | _ -> 0)
+      (fun _ -> random_subquery rng counter scans)
   in
   let where =
     match guards @ conditions @ subqueries with
