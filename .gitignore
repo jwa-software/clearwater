@@ -659,3 +659,7 @@ AGENTS.local.md
 # The results of every run of the evaluation. The one run that the manuscript
 # reads is copied to evaluation/snapshot/.
 /evaluation/results/
+
+# The generator of the patients and the files it writes; make data makes
+# them again from the release and the seed.
+/evaluation/data/
