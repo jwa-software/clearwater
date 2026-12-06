@@ -6,14 +6,54 @@
  * standard library, so loading it brings in nothing but the command.
  *)
 From Corelib Require Extraction.
+From Principia Require Import Core.All.
 From Principia Require Import Coding.All.
 From Principia Require Import Types.All.
 From Clearwater Require Import Value.
 From Clearwater Require Import Predicate.
 From Clearwater Require Import Signature.
+From Clearwater Require Import Database.
 From Clearwater Require Import Expression.
+From Clearwater Require Import Aggregation.
 From Clearwater Require Import Noninterference.
 From Clearwater Require Import Admissibility.
+
+(* What a comparison of the semantics with PostgreSQL needs beside the
+ * semantics itself: a relation built from the rows of a table, and the
+ * value of a query on a database in the natural numbers, the semantics that
+ * the theorems speak of, as a list a program can read. Only the extracted
+ * program uses these; no theorem does.
+ *)
+Module Oracle. (* Oracle *)
+
+(* The relation of counts that rows give: each row a tuple, counted as often
+ * as it is given, as a table holds a row that is there twice.
+ * [ts] is the rows. Returns the relation.
+ *)
+(* Oracle.relation *)
+(* [List Tuple -> Database.Relation.T Nat0.Fast] *)
+Definition relation := fun (ts : List Tuple) .
+  List.fold.left
+    (fun (m : Database.Relation.T Nat0.Fast) (t : Tuple) .
+      Map.Sorted.insert t
+        (Nat0.Fast.add (Map.Sorted.Annotated.annotation Nat0.Fast.Zero t m)
+          (Nat0.Fast.Positive Nat.Fast.Unity))
+        m)
+    (Map.Sorted.empty Tuple.compare) ts.
+
+(* The value of a query on a database, in the natural numbers, with
+ * [Aggregation.evaluate] as the meaning of [Aggregate].
+ * [d] is the database and [q] the query. Returns each tuple of the result
+ * with its count, in the order of the tuples.
+ *)
+(* Oracle.run *)
+(* [Database Nat0.Fast -> Expression -> List (Product Tuple Nat0.Fast)] *)
+Definition run := fun (d : Database Nat0.Fast) (q : Expression) .
+  Map.Sorted.convert.into.list
+    (Expression.evaluate Nat0.Fast.add Nat0.Fast.Zero Nat0.Fast.mul
+      (Nat0.Fast.Positive Nat.Fast.Unity) Aggregation.evaluate d q).
+
+End Oracle. (* Oracle *)
 
 (* Each name below is a module, and also the prefix of the abbreviation of
  * the same name inside it, as [Value.Value]; extraction warns of the two
@@ -45,7 +85,8 @@ Extract Inductive Principia.Types.Collection.List.List.T       => "list"   [ "[]
 (* The modules of the checker, and the modules of Principia whose values a
  * caller builds at its border: the text of a name, the bytes it is spelled
  * from, the map that holds a signature, and the rational that an integer
- * written in a query stands for. What they need comes along into the same
+ * written in a query stands for. Then the semantics, with [Oracle], for the
+ * comparison with PostgreSQL. What they need comes along into the same
  * file. The proofs are erased.
  *)
 Extraction "Clearwater.ml"
@@ -63,4 +104,7 @@ Extraction "Clearwater.ml"
   Clearwater.Expression.Aggregator
   Clearwater.Expression.Expression
   Clearwater.Noninterference.Noninterference
-  Clearwater.Admissibility.Admissibility.
+  Clearwater.Admissibility.Admissibility
+  Clearwater.Database.Database
+  Clearwater.Aggregation.Aggregation
+  Oracle.
