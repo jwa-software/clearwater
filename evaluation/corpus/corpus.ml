@@ -16,8 +16,12 @@
    then the exit status is 1.
 
    The output depends on the questions and the data alone, so two runs on
-   one database print the same; the time that the check takes is measured
-   where a model writes the queries, not here.
+   one database print the same. What the gate costs goes to a file of its
+   own, since it differs from run to run: for each query, the time that
+   [Command.check] takes on it, parsing and elaboration included, and the
+   time that it takes to run on PostgreSQL as this client sees it, round
+   trip included, each the median of several tries, in milliseconds of the
+   wall clock; then, over all queries, the median and the largest of each.
 
    The database is the one that libpq's environment names ([PGHOST],
    [PGDATABASE], [~/.pgpass], ...), on the settings of [Command.run]: the
@@ -112,6 +116,8 @@ let () =
     ; interpretation_path
     ; "--questions"
     ; questions_path
+    ; "--times"
+    ; times_path
     ] ->
     (match
        ( Declaration.read signature_path
@@ -234,6 +240,60 @@ let () =
                           v))
                 q.wrong)
          questions;
+       (* The check is tried 25 times and the run 5, as a run takes far
+          longer; with an odd number of tries the median is the middle one. *)
+       let times = open_out times_path in
+       output_string times "question\tquery\tcheck (ms)\trun (ms)\n";
+       let checks = ref [] in
+       let runs = ref [] in
+       List.iteri
+         (fun n q ->
+            match Command.read_grain q.grain with
+            | None -> ()
+            | Some grain ->
+              List.iter
+                (fun (label, text) ->
+                   let check =
+                     List.init 25 (fun _ ->
+                       let start = Unix.gettimeofday () in
+                       ignore (Command.check ~interpretation signature grain text);
+                       (Unix.gettimeofday () -. start) *. 1000.)
+                     |> List.sort compare
+                     |> fun tries -> List.nth tries 12
+                   in
+                   let run =
+                     List.init 5 (fun _ ->
+                       let start = Unix.gettimeofday () in
+                       ignore (number connection text);
+                       (Unix.gettimeofday () -. start) *. 1000.)
+                     |> List.sort compare
+                     |> fun tries -> List.nth tries 2
+                   in
+                   checks := check :: !checks;
+                   runs := run :: !runs;
+                   Printf.fprintf times "%d\t%s\t%.3f\t%.3f\n" (n + 1) label check run)
+                ((("right", q.right)
+                  :: List.mapi
+                       (fun k c -> Printf.sprintf "control %d" (k + 1), c)
+                       q.controls)
+                 @ List.mapi
+                     (fun k w -> Printf.sprintf "wrong %d" (k + 1), w.query)
+                     q.wrong))
+         questions;
+       (* Over all queries the median is the upper of the two middle values
+          when their number is even. *)
+       List.iter
+         (fun (column, values) ->
+            let sorted = List.sort compare values in
+            Printf.fprintf
+              times
+              "%s: median %.3f, largest %.3f, over %d queries\n"
+              column
+              (List.nth sorted (List.length sorted / 2))
+              (List.nth sorted (List.length sorted - 1))
+              (List.length sorted))
+         [ "check (ms)", !checks; "run (ms)", !runs ];
+       close_out times;
        Printf.printf
          "%d questions: %d of %d right queries and controls accepted, %d of %d wrong \
           queries rejected as expected, %d of these giving the right number all the \
@@ -248,6 +308,7 @@ let () =
        connection#finish;
        exit (if !surprises = 0 then 0 else 1))
   | _ ->
-    prerr_endline "usage: corpus --signature FILE --interpretation FILE --questions FILE";
+    prerr_endline
+      "usage: corpus --signature FILE --interpretation FILE --questions FILE --times FILE";
     exit 2
 ;;

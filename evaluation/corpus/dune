@@ -7,4 +7,4 @@
 
 (executable
  (name corpus)
- (libraries clearwater_trusted postgresql yojson))
+ (libraries clearwater_trusted postgresql unix yojson))
