@@ -27,6 +27,12 @@
 #                   libpq's environment names, which is dropped and made
 #                   again, and add the records marked invalid and the
 #                   second codings; needs psql
+#   make corpus     check the hand-written queries of evaluation/questions.json
+#                   and run them, read-only, on the data that make load loaded
+#   make record-corpus
+#                   make the data, load it, run make corpus, and keep the
+#                   output, with a record of the run, in
+#                   evaluation/results/corpus/
 #
 # The dune commands run under `opam exec`, so that the tools of the active
 # switch are used also in a shell with no `opam env`.
@@ -52,7 +58,8 @@ POPULATION ?= 1000
 INVALID_SHARE ?= 5
 CODING_SHARE ?= 10
 
-.PHONY: build test lint fmt fmt-check clean opam deps compare record-comparison data load
+.PHONY: build test lint fmt fmt-check clean opam deps compare record-comparison data load \
+  corpus record-corpus
 
 build:
 	$(OPAM_EXEC) dune build
@@ -159,3 +166,40 @@ load:
 	psql -X -v ON_ERROR_STOP=1 -v seed=$(SEED) \
 	  -v invalid_share=$(INVALID_SHARE) -v coding_share=$(CODING_SHARE) \
 	  -f evaluation/load.sql
+
+corpus:
+	$(OPAM_EXEC) dune exec evaluation/corpus/corpus.exe -- \
+	  --signature evaluation/signature.json \
+	  --interpretation evaluation/interpretation.json \
+	  --questions evaluation/questions.json
+
+# As record-comparison, with the data made and loaded within the run, so
+# that the parameters in record.txt are those of the data that the corpus
+# ran on. The SHA-256 of each file that Synthea wrote names the data;
+# Synthea's own output is left out, since it holds no number of the run.
+# output.txt holds the checks that make load prints, then what the corpus
+# prints.
+record-corpus:
+	mkdir -p evaluation/results/corpus
+	@{ \
+	  echo "started: $$(date -u '+%Y-%m-%d %H:%M:%S UTC')"; \
+	  echo "operating system: $$(uname -sr)"; \
+	  echo "processor: $$(sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -n 1), $$(grep -c '^processor' /proc/cpuinfo) logical processors"; \
+	  echo "memory: $$(sed -n 's/^MemTotal:[[:space:]]*//p' /proc/meminfo)"; \
+	  echo "Rocq: $$($(OPAM_EXEC) rocq --version | head -n 1)"; \
+	  echo "OCaml: $$($(OPAM_EXEC) ocaml -vnum)"; \
+	  echo "rocq-principia: $$(opam show rocq-principia --field=installed-version), commit $$(opam show rocq-principia --field=source-hash)"; \
+	  echo "Java: $$(java -version 2>&1 | head -n 1)"; \
+	  echo "Synthea: $(SYNTHEA_VERSION), jar SHA-256 $(SYNTHEA_SHA256)"; \
+	  echo "commit: $$(git rev-parse HEAD)"; \
+	  echo "uncommitted changes: $$(if [ -z "$$(git status --porcelain)" ]; then echo no; else echo yes; fi)"; \
+	  echo "seed: $(SEED), population: $(POPULATION), invalid share: $(INVALID_SHARE) %, coding share: $(CODING_SHARE) %"; \
+	  echo "command: make record-corpus SEED=$(SEED) POPULATION=$(POPULATION) INVALID_SHARE=$(INVALID_SHARE) CODING_SHARE=$(CODING_SHARE), with libpq's environment naming the database"; \
+	} > evaluation/results/corpus/record.txt
+	$(MAKE) -s --no-print-directory data > /dev/null
+	@cd evaluation/data/csv && sha256sum patients.csv encounters.csv conditions.csv \
+	  medications.csv >> ../../results/corpus/record.txt
+	{ $(MAKE) -s --no-print-directory load && $(MAKE) -s --no-print-directory corpus; } \
+	  > evaluation/results/corpus/output.txt \
+	  || { cat evaluation/results/corpus/output.txt; exit 1; }
+	cat evaluation/results/corpus/output.txt

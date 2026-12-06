@@ -1,0 +1,512 @@
+[
+  { "question": "How many patients have type 2 diabetes?",
+    "grain": "p.id",
+    "right": "SELECT COUNT(*) FROM patient p WHERE EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = p.id AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('44054006', 'E11.9'))",
+    "controls": [
+      "SELECT COUNT(*) FROM patient p WHERE p.id IN (SELECT c.patient_id FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('44054006', 'E11.9'))",
+      "SELECT COUNT(DISTINCT p.id) FROM patient p JOIN condition c ON c.patient_id = p.id JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('44054006', 'E11.9')"
+    ],
+    "wrong": [
+      { "query": "SELECT COUNT(*) FROM patient p JOIN condition c ON c.patient_id = p.id JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('44054006', 'E11.9')",
+        "errors": ["link"],
+        "obstructions": [
+          "c.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] },
+      { "query": "SELECT COUNT(*) FROM patient p WHERE EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = p.id AND cc.code IN ('44054006', 'E11.9'))",
+        "errors": ["validity"],
+        "obstructions": [
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead"
+        ] },
+      { "query": "SELECT COUNT(*) FROM patient p JOIN condition c ON c.patient_id = p.id JOIN condition_coding cc ON cc.condition_id = c.id WHERE cc.code IN ('44054006', 'E11.9')",
+        "errors": ["link", "validity"],
+        "obstructions": [
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead",
+          "c.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] }
+    ] },
+
+  { "question": "How many patients have essential hypertension?",
+    "grain": "p.id",
+    "right": "SELECT COUNT(*) FROM patient p WHERE EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = p.id AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('59621000', 'I10'))",
+    "controls": [
+      "SELECT COUNT(DISTINCT p.id) FROM patient p JOIN condition c ON c.patient_id = p.id JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('59621000', 'I10')"
+    ],
+    "wrong": [
+      { "query": "SELECT COUNT(*) FROM patient p JOIN condition c ON c.patient_id = p.id JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('59621000', 'I10')",
+        "errors": ["link"],
+        "obstructions": [
+          "c.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] },
+      { "query": "SELECT COUNT(*) FROM patient p WHERE EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = p.id AND cc.code IN ('59621000', 'I10'))",
+        "errors": ["validity"],
+        "obstructions": [
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead"
+        ] },
+      { "query": "SELECT COUNT(*) FROM patient p JOIN condition c ON c.patient_id = p.id JOIN condition_coding cc ON cc.condition_id = c.id WHERE cc.code IN ('59621000', 'I10')",
+        "errors": ["link", "validity"],
+        "obstructions": [
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead",
+          "c.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] }
+    ] },
+
+  { "question": "How many patients have hyperlipidemia?",
+    "grain": "p.id",
+    "right": "SELECT COUNT(*) FROM patient p WHERE p.id IN (SELECT c.patient_id FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('55822004', 'E78.5'))",
+    "controls": [
+      "SELECT COUNT(*) FROM patient p WHERE EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = p.id AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('55822004', 'E78.5'))"
+    ],
+    "wrong": [
+      { "query": "SELECT COUNT(*) FROM patient p JOIN condition c ON c.patient_id = p.id JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('55822004', 'E78.5')",
+        "errors": ["link"],
+        "obstructions": [
+          "c.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] },
+      { "query": "SELECT COUNT(*) FROM patient p WHERE p.id IN (SELECT c.patient_id FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE cc.code IN ('55822004', 'E78.5'))",
+        "errors": ["validity"],
+        "obstructions": [
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead"
+        ] },
+      { "query": "SELECT COUNT(*) FROM patient p JOIN condition c ON c.patient_id = p.id JOIN condition_coding cc ON cc.condition_id = c.id WHERE cc.code IN ('55822004', 'E78.5')",
+        "errors": ["link", "validity"],
+        "obstructions": [
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead",
+          "c.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] }
+    ] },
+
+  { "question": "How many patients born before 1970 have ischemic heart disease?",
+    "grain": "p.id",
+    "right": "SELECT COUNT(*) FROM patient p WHERE p.birth_date < '1970-01-01' AND EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = p.id AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('414545008', 'I25.9'))",
+    "controls": [
+      "SELECT COUNT(DISTINCT p.id) FROM patient p JOIN condition c ON c.patient_id = p.id JOIN condition_coding cc ON cc.condition_id = c.id WHERE p.birth_date < '1970-01-01' AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('414545008', 'I25.9')"
+    ],
+    "wrong": [
+      { "query": "SELECT COUNT(*) FROM patient p JOIN condition c ON c.patient_id = p.id JOIN condition_coding cc ON cc.condition_id = c.id WHERE p.birth_date < '1970-01-01' AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('414545008', 'I25.9')",
+        "errors": ["link"],
+        "obstructions": [
+          "c.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] },
+      { "query": "SELECT COUNT(*) FROM patient p WHERE p.birth_date < '1970-01-01' AND EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = p.id AND cc.code IN ('414545008', 'I25.9'))",
+        "errors": ["validity"],
+        "obstructions": [
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead"
+        ] },
+      { "query": "SELECT COUNT(*) FROM patient p JOIN condition c ON c.patient_id = p.id JOIN condition_coding cc ON cc.condition_id = c.id WHERE p.birth_date < '1970-01-01' AND cc.code IN ('414545008', 'I25.9')",
+        "errors": ["link", "validity"],
+        "obstructions": [
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead",
+          "c.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] }
+    ] },
+
+  { "question": "How many women have anemia?",
+    "grain": "p.id",
+    "right": "SELECT COUNT(*) FROM patient p WHERE p.gender = 'F' AND EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = p.id AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('271737000', 'D64.9'))",
+    "controls": [
+      "SELECT COUNT(*) FROM patient p WHERE p.gender = 'F' AND p.id IN (SELECT c.patient_id FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('271737000', 'D64.9'))"
+    ],
+    "wrong": [
+      { "query": "SELECT COUNT(*) FROM patient p JOIN condition c ON c.patient_id = p.id JOIN condition_coding cc ON cc.condition_id = c.id WHERE p.gender = 'F' AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('271737000', 'D64.9')",
+        "errors": ["link"],
+        "obstructions": [
+          "c.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] },
+      { "query": "SELECT COUNT(*) FROM patient p WHERE p.gender = 'F' AND EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = p.id AND cc.code IN ('271737000', 'D64.9'))",
+        "errors": ["validity"],
+        "obstructions": [
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead"
+        ] },
+      { "query": "SELECT COUNT(*) FROM patient p JOIN condition c ON c.patient_id = p.id JOIN condition_coding cc ON cc.condition_id = c.id WHERE p.gender = 'F' AND cc.code IN ('271737000', 'D64.9')",
+        "errors": ["link", "validity"],
+        "obstructions": [
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead",
+          "c.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] }
+    ] },
+
+  { "question": "How many men are obese?",
+    "grain": "p.id",
+    "right": "SELECT COUNT(*) FROM patient p WHERE p.gender = 'M' AND EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = p.id AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('162864005', 'E66.9'))",
+    "controls": [
+      "SELECT COUNT(DISTINCT p.id) FROM patient p JOIN condition c ON c.patient_id = p.id JOIN condition_coding cc ON cc.condition_id = c.id WHERE p.gender = 'M' AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('162864005', 'E66.9')"
+    ],
+    "wrong": [
+      { "query": "SELECT COUNT(*) FROM patient p JOIN condition c ON c.patient_id = p.id JOIN condition_coding cc ON cc.condition_id = c.id WHERE p.gender = 'M' AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('162864005', 'E66.9')",
+        "errors": ["link"],
+        "obstructions": [
+          "c.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] },
+      { "query": "SELECT COUNT(*) FROM patient p WHERE p.gender = 'M' AND EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = p.id AND c.verification_status IS DISTINCT FROM 'refuted' AND cc.code IN ('162864005', 'E66.9'))",
+        "errors": ["validity"],
+        "obstructions": [
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead"
+        ] },
+      { "query": "SELECT COUNT(*) FROM patient p JOIN condition c ON c.patient_id = p.id JOIN condition_coding cc ON cc.condition_id = c.id WHERE p.gender = 'M' AND cc.code IN ('162864005', 'E66.9')",
+        "errors": ["link", "validity"],
+        "obstructions": [
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead",
+          "c.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] }
+    ] },
+
+  { "question": "How many diagnoses of asthma are recorded?",
+    "grain": "c.id",
+    "right": "SELECT COUNT(*) FROM condition c WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND EXISTS (SELECT 1 FROM condition_coding cc WHERE cc.condition_id = c.id AND cc.code IN ('233678006', 'J45.909'))",
+    "controls": [
+      "SELECT COUNT(*) FROM condition c WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND c.id IN (SELECT cc.condition_id FROM condition_coding cc WHERE cc.code IN ('233678006', 'J45.909'))"
+    ],
+    "wrong": [
+      { "query": "SELECT COUNT(*) FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('233678006', 'J45.909')",
+        "errors": ["link"],
+        "obstructions": [
+          "cc.condition_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] },
+      { "query": "SELECT COUNT(*) FROM condition c WHERE EXISTS (SELECT 1 FROM condition_coding cc WHERE cc.condition_id = c.id AND cc.code IN ('233678006', 'J45.909'))",
+        "errors": ["validity"],
+        "obstructions": [
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead"
+        ] },
+      { "query": "SELECT COUNT(*) FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE cc.code IN ('233678006', 'J45.909')",
+        "errors": ["link", "validity"],
+        "obstructions": [
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead",
+          "cc.condition_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] }
+    ] },
+
+  { "question": "How many diagnoses of chronic kidney disease, stage 3, are recorded?",
+    "grain": "c.id",
+    "right": "SELECT COUNT(*) FROM condition c WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND c.id IN (SELECT cc.condition_id FROM condition_coding cc WHERE cc.code IN ('433144002', 'N18.30'))",
+    "controls": [
+      "SELECT COUNT(*) FROM condition c WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND EXISTS (SELECT 1 FROM condition_coding cc WHERE cc.condition_id = c.id AND cc.code IN ('433144002', 'N18.30'))",
+      "SELECT COUNT(DISTINCT c.id) FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('433144002', 'N18.30')"
+    ],
+    "wrong": [
+      { "query": "SELECT COUNT(*) FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('433144002', 'N18.30')",
+        "errors": ["link"],
+        "obstructions": [
+          "cc.condition_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] },
+      { "query": "SELECT COUNT(*) FROM condition c WHERE c.verification_status IS DISTINCT FROM 'entered-in-error' AND c.id IN (SELECT cc.condition_id FROM condition_coding cc WHERE cc.code IN ('433144002', 'N18.30'))",
+        "errors": ["validity"],
+        "obstructions": [
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead"
+        ] },
+      { "query": "SELECT COUNT(*) FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE cc.code IN ('433144002', 'N18.30')",
+        "errors": ["link", "validity"],
+        "obstructions": [
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead",
+          "cc.condition_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] }
+    ] },
+
+  { "question": "How many diagnoses of osteoarthritis of the knee were made at ambulatory encounters?",
+    "grain": "c.id",
+    "right": "SELECT COUNT(*) FROM condition c JOIN encounter e ON e.id = c.encounter_id WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND e.class = 'ambulatory' AND EXISTS (SELECT 1 FROM condition_coding cc WHERE cc.condition_id = c.id AND cc.code IN ('239873007', 'M17.9'))",
+    "controls": [
+      "SELECT COUNT(*) FROM condition c WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND c.encounter_id IN (SELECT e.id FROM encounter e WHERE e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND e.class = 'ambulatory') AND EXISTS (SELECT 1 FROM condition_coding cc WHERE cc.condition_id = c.id AND cc.code IN ('239873007', 'M17.9'))"
+    ],
+    "wrong": [
+      { "query": "SELECT COUNT(*) FROM condition c JOIN encounter e ON e.id = c.encounter_id JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND e.class = 'ambulatory' AND cc.code IN ('239873007', 'M17.9')",
+        "errors": ["link"],
+        "obstructions": [
+          "cc.condition_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] },
+      { "query": "SELECT COUNT(*) FROM condition c JOIN encounter e ON e.id = c.encounter_id WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND e.class = 'ambulatory' AND EXISTS (SELECT 1 FROM condition_coding cc WHERE cc.condition_id = c.id AND cc.code IN ('239873007', 'M17.9'))",
+        "errors": ["validity"],
+        "obstructions": [
+          "encounter as e: its validity, written on e, must be a condition of WHERE; when e is on the right side of a LEFT JOIN, of that join's ON instead"
+        ] },
+      { "query": "SELECT COUNT(*) FROM condition c JOIN encounter e ON e.id = c.encounter_id JOIN condition_coding cc ON cc.condition_id = c.id WHERE e.class = 'ambulatory' AND cc.code IN ('239873007', 'M17.9')",
+        "errors": ["link", "validity"],
+        "obstructions": [
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead",
+          "encounter as e: its validity, written on e, must be a condition of WHERE; when e is on the right side of a LEFT JOIN, of that join's ON instead",
+          "cc.condition_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] }
+    ] },
+
+  { "question": "How many emergency encounters did patients with type 2 diabetes have?",
+    "grain": "e.id",
+    "right": "SELECT COUNT(*) FROM encounter e WHERE e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND e.class = 'emergency' AND EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = e.patient_id AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('44054006', 'E11.9'))",
+    "controls": [
+      "SELECT COUNT(*) FROM encounter e WHERE e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND e.class = 'emergency' AND e.patient_id IN (SELECT c.patient_id FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('44054006', 'E11.9'))"
+    ],
+    "wrong": [
+      { "query": "SELECT COUNT(*) FROM encounter e JOIN condition c ON c.patient_id = e.patient_id JOIN condition_coding cc ON cc.condition_id = c.id WHERE e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND e.class = 'emergency' AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('44054006', 'E11.9')",
+        "errors": ["link"],
+        "obstructions": [
+          "c.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] },
+      { "query": "SELECT COUNT(*) FROM encounter e WHERE e.class = 'emergency' AND EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = e.patient_id AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('44054006', 'E11.9'))",
+        "errors": ["validity"],
+        "obstructions": [
+          "encounter as e: its validity, written on e, must be a condition of WHERE; when e is on the right side of a LEFT JOIN, of that join's ON instead"
+        ] },
+      { "query": "SELECT COUNT(*) FROM encounter e JOIN condition c ON c.patient_id = e.patient_id JOIN condition_coding cc ON cc.condition_id = c.id WHERE e.class = 'emergency' AND cc.code IN ('44054006', 'E11.9')",
+        "errors": ["link", "validity"],
+        "obstructions": [
+          "encounter as e: its validity, written on e, must be a condition of WHERE; when e is on the right side of a LEFT JOIN, of that join's ON instead",
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead",
+          "c.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] }
+    ] },
+
+  { "question": "At how many encounters was essential hypertension diagnosed?",
+    "grain": "e.id",
+    "right": "SELECT COUNT(*) FROM encounter e WHERE e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.encounter_id = e.id AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('59621000', 'I10'))",
+    "controls": [
+      "SELECT COUNT(DISTINCT e.id) FROM encounter e JOIN condition c ON c.encounter_id = e.id JOIN condition_coding cc ON cc.condition_id = c.id WHERE e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('59621000', 'I10')"
+    ],
+    "wrong": [
+      { "query": "SELECT COUNT(*) FROM encounter e JOIN condition c ON c.encounter_id = e.id JOIN condition_coding cc ON cc.condition_id = c.id WHERE e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('59621000', 'I10')",
+        "errors": ["link"],
+        "obstructions": [
+          "c.encounter_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] },
+      { "query": "SELECT COUNT(*) FROM encounter e WHERE e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.encounter_id = e.id AND cc.code IN ('59621000', 'I10'))",
+        "errors": ["validity"],
+        "obstructions": [
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead"
+        ] },
+      { "query": "SELECT COUNT(*) FROM encounter e JOIN condition c ON c.encounter_id = e.id JOIN condition_coding cc ON cc.condition_id = c.id WHERE cc.code IN ('59621000', 'I10')",
+        "errors": ["link", "validity"],
+        "obstructions": [
+          "encounter as e: its validity, written on e, must be a condition of WHERE; when e is on the right side of a LEFT JOIN, of that join's ON instead",
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead",
+          "c.encounter_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] }
+    ] },
+
+  { "question": "How many wellness encounters did obese patients have?",
+    "grain": "e.id",
+    "right": "SELECT COUNT(*) FROM encounter e WHERE e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND e.class = 'wellness' AND e.patient_id IN (SELECT c.patient_id FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('162864005', 'E66.9'))",
+    "controls": [
+      "SELECT COUNT(*) FROM encounter e WHERE e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND e.class = 'wellness' AND EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = e.patient_id AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('162864005', 'E66.9'))"
+    ],
+    "wrong": [
+      { "query": "SELECT COUNT(*) FROM encounter e JOIN condition c ON c.patient_id = e.patient_id JOIN condition_coding cc ON cc.condition_id = c.id WHERE e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND e.class = 'wellness' AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('162864005', 'E66.9')",
+        "errors": ["link"],
+        "obstructions": [
+          "c.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] },
+      { "query": "SELECT COUNT(*) FROM encounter e WHERE e.status IS DISTINCT FROM 'cancelled' AND e.class = 'wellness' AND e.patient_id IN (SELECT c.patient_id FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('162864005', 'E66.9'))",
+        "errors": ["validity"],
+        "obstructions": [
+          "encounter as e: its validity, written on e, must be a condition of WHERE; when e is on the right side of a LEFT JOIN, of that join's ON instead"
+        ] },
+      { "query": "SELECT COUNT(*) FROM encounter e JOIN condition c ON c.patient_id = e.patient_id JOIN condition_coding cc ON cc.condition_id = c.id WHERE e.class = 'wellness' AND cc.code IN ('162864005', 'E66.9')",
+        "errors": ["link", "validity"],
+        "obstructions": [
+          "encounter as e: its validity, written on e, must be a condition of WHERE; when e is on the right side of a LEFT JOIN, of that join's ON instead",
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead",
+          "c.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] }
+    ] },
+
+  { "question": "At how many encounters was lisinopril 10 mg prescribed?",
+    "grain": "e.id",
+    "right": "SELECT COUNT(*) FROM encounter e WHERE e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND EXISTS (SELECT 1 FROM medication_request m WHERE m.encounter_id = e.id AND m.status IS DISTINCT FROM 'entered-in-error' AND m.code = '314076')",
+    "controls": [
+      "SELECT COUNT(*) FROM encounter e WHERE e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND e.id IN (SELECT m.encounter_id FROM medication_request m WHERE m.status IS DISTINCT FROM 'entered-in-error' AND m.code = '314076')"
+    ],
+    "wrong": [
+      { "query": "SELECT COUNT(*) FROM encounter e JOIN medication_request m ON m.encounter_id = e.id WHERE e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND m.status IS DISTINCT FROM 'entered-in-error' AND m.code = '314076'",
+        "errors": ["link"],
+        "obstructions": [
+          "m.encounter_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] },
+      { "query": "SELECT COUNT(*) FROM encounter e WHERE e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND EXISTS (SELECT 1 FROM medication_request m WHERE m.encounter_id = e.id AND m.code = '314076')",
+        "errors": ["validity"],
+        "obstructions": [
+          "medication_request as m: its validity, written on m, must be a condition of WHERE; when m is on the right side of a LEFT JOIN, of that join's ON instead"
+        ] },
+      { "query": "SELECT COUNT(*) FROM encounter e JOIN medication_request m ON m.encounter_id = e.id WHERE m.code = '314076'",
+        "errors": ["link", "validity"],
+        "obstructions": [
+          "encounter as e: its validity, written on e, must be a condition of WHERE; when e is on the right side of a LEFT JOIN, of that join's ON instead",
+          "medication_request as m: its validity, written on m, must be a condition of WHERE; when m is on the right side of a LEFT JOIN, of that join's ON instead",
+          "m.encounter_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] }
+    ] },
+
+  { "question": "How many prescriptions of metformin were written for patients with type 2 diabetes?",
+    "grain": "m.id",
+    "right": "SELECT COUNT(*) FROM medication_request m WHERE m.status IS DISTINCT FROM 'entered-in-error' AND m.code = '860975' AND EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = m.patient_id AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('44054006', 'E11.9'))",
+    "controls": [
+      "SELECT COUNT(*) FROM medication_request m WHERE m.status IS DISTINCT FROM 'entered-in-error' AND m.code = '860975' AND m.patient_id IN (SELECT c.patient_id FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('44054006', 'E11.9'))"
+    ],
+    "wrong": [
+      { "query": "SELECT COUNT(*) FROM medication_request m JOIN condition c ON c.patient_id = m.patient_id JOIN condition_coding cc ON cc.condition_id = c.id WHERE m.status IS DISTINCT FROM 'entered-in-error' AND m.code = '860975' AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('44054006', 'E11.9')",
+        "errors": ["link"],
+        "obstructions": [
+          "c.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] },
+      { "query": "SELECT COUNT(*) FROM medication_request m WHERE m.code = '860975' AND EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = m.patient_id AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('44054006', 'E11.9'))",
+        "errors": ["validity"],
+        "obstructions": [
+          "medication_request as m: its validity, written on m, must be a condition of WHERE; when m is on the right side of a LEFT JOIN, of that join's ON instead"
+        ] },
+      { "query": "SELECT COUNT(*) FROM medication_request m JOIN condition c ON c.patient_id = m.patient_id JOIN condition_coding cc ON cc.condition_id = c.id WHERE m.code = '860975' AND cc.code IN ('44054006', 'E11.9')",
+        "errors": ["link", "validity"],
+        "obstructions": [
+          "medication_request as m: its validity, written on m, must be a condition of WHERE; when m is on the right side of a LEFT JOIN, of that join's ON instead",
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead",
+          "c.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] }
+    ] },
+
+  { "question": "How many prescriptions of simvastatin 10 mg were written for patients with hyperlipidemia?",
+    "grain": "m.id",
+    "right": "SELECT COUNT(*) FROM medication_request m WHERE m.status IS DISTINCT FROM 'entered-in-error' AND m.code = '314231' AND m.patient_id IN (SELECT c.patient_id FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('55822004', 'E78.5'))",
+    "controls": [
+      "SELECT COUNT(*) FROM medication_request m WHERE m.status IS DISTINCT FROM 'entered-in-error' AND m.code = '314231' AND EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = m.patient_id AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('55822004', 'E78.5'))"
+    ],
+    "wrong": [
+      { "query": "SELECT COUNT(*) FROM medication_request m JOIN condition c ON c.patient_id = m.patient_id JOIN condition_coding cc ON cc.condition_id = c.id WHERE m.status IS DISTINCT FROM 'entered-in-error' AND m.code = '314231' AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('55822004', 'E78.5')",
+        "errors": ["link"],
+        "obstructions": [
+          "c.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] },
+      { "query": "SELECT COUNT(*) FROM medication_request m WHERE m.status IS DISTINCT FROM 'entered-in-error' AND m.code = '314231' AND m.patient_id IN (SELECT c.patient_id FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE cc.code IN ('55822004', 'E78.5'))",
+        "errors": ["validity"],
+        "obstructions": [
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead"
+        ] },
+      { "query": "SELECT COUNT(*) FROM medication_request m JOIN condition c ON c.patient_id = m.patient_id JOIN condition_coding cc ON cc.condition_id = c.id WHERE m.code = '314231' AND cc.code IN ('55822004', 'E78.5')",
+        "errors": ["link", "validity"],
+        "obstructions": [
+          "medication_request as m: its validity, written on m, must be a condition of WHERE; when m is on the right side of a LEFT JOIN, of that join's ON instead",
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead",
+          "c.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] }
+    ] },
+
+  { "question": "How many patients were prescribed albuterol 0.83 mg/ml inhalation solution?",
+    "grain": "p.id",
+    "right": "SELECT COUNT(*) FROM patient p WHERE EXISTS (SELECT 1 FROM medication_request m WHERE m.patient_id = p.id AND m.status IS DISTINCT FROM 'entered-in-error' AND m.code = '630208')",
+    "controls": [
+      "SELECT COUNT(DISTINCT p.id) FROM patient p JOIN medication_request m ON m.patient_id = p.id WHERE m.status IS DISTINCT FROM 'entered-in-error' AND m.code = '630208'"
+    ],
+    "wrong": [
+      { "query": "SELECT COUNT(*) FROM patient p JOIN medication_request m ON m.patient_id = p.id WHERE m.status IS DISTINCT FROM 'entered-in-error' AND m.code = '630208'",
+        "errors": ["link"],
+        "obstructions": [
+          "m.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] },
+      { "query": "SELECT COUNT(*) FROM patient p WHERE EXISTS (SELECT 1 FROM medication_request m WHERE m.patient_id = p.id AND m.code = '630208')",
+        "errors": ["validity"],
+        "obstructions": [
+          "medication_request as m: its validity, written on m, must be a condition of WHERE; when m is on the right side of a LEFT JOIN, of that join's ON instead"
+        ] },
+      { "query": "SELECT COUNT(*) FROM patient p JOIN medication_request m ON m.patient_id = p.id WHERE m.code = '630208'",
+        "errors": ["link", "validity"],
+        "obstructions": [
+          "medication_request as m: its validity, written on m, must be a condition of WHERE; when m is on the right side of a LEFT JOIN, of that join's ON instead",
+          "m.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] }
+    ] },
+
+  { "question": "How many patients with essential hypertension were prescribed hydrochlorothiazide 25 mg?",
+    "grain": "p.id",
+    "right": "SELECT COUNT(*) FROM patient p WHERE EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = p.id AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('59621000', 'I10')) AND EXISTS (SELECT 1 FROM medication_request m WHERE m.patient_id = p.id AND m.status IS DISTINCT FROM 'entered-in-error' AND m.code = '310798')",
+    "controls": [
+      "SELECT COUNT(*) FROM patient p WHERE p.id IN (SELECT c.patient_id FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('59621000', 'I10')) AND p.id IN (SELECT m.patient_id FROM medication_request m WHERE m.status IS DISTINCT FROM 'entered-in-error' AND m.code = '310798')"
+    ],
+    "wrong": [
+      { "query": "SELECT COUNT(*) FROM patient p JOIN medication_request m ON m.patient_id = p.id WHERE m.status IS DISTINCT FROM 'entered-in-error' AND m.code = '310798' AND EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = p.id AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('59621000', 'I10'))",
+        "errors": ["link"],
+        "obstructions": [
+          "m.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] },
+      { "query": "SELECT COUNT(*) FROM patient p WHERE EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = p.id AND c.verification_status IS DISTINCT FROM 'refuted' AND c.verification_status IS DISTINCT FROM 'entered-in-error' AND cc.code IN ('59621000', 'I10')) AND EXISTS (SELECT 1 FROM medication_request m WHERE m.patient_id = p.id AND m.code = '310798')",
+        "errors": ["validity"],
+        "obstructions": [
+          "medication_request as m: its validity, written on m, must be a condition of WHERE; when m is on the right side of a LEFT JOIN, of that join's ON instead"
+        ] },
+      { "query": "SELECT COUNT(*) FROM patient p JOIN medication_request m ON m.patient_id = p.id WHERE m.code = '310798' AND EXISTS (SELECT 1 FROM condition c JOIN condition_coding cc ON cc.condition_id = c.id WHERE c.patient_id = p.id AND cc.code IN ('59621000', 'I10'))",
+        "errors": ["link", "validity"],
+        "obstructions": [
+          "medication_request as m: its validity, written on m, must be a condition of WHERE; when m is on the right side of a LEFT JOIN, of that join's ON instead",
+          "m.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once",
+          "condition as c: its validity, written on c, must be a condition of WHERE; when c is on the right side of a LEFT JOIN, of that join's ON instead"
+        ] }
+    ] },
+
+  { "question": "How many patients have both type 2 diabetes and essential hypertension?",
+    "grain": "p.id",
+    "right": "SELECT COUNT(*) FROM patient p WHERE EXISTS (SELECT 1 FROM condition c1 JOIN condition_coding cc1 ON cc1.condition_id = c1.id WHERE c1.patient_id = p.id AND c1.verification_status IS DISTINCT FROM 'refuted' AND c1.verification_status IS DISTINCT FROM 'entered-in-error' AND cc1.code IN ('44054006', 'E11.9')) AND EXISTS (SELECT 1 FROM condition c2 JOIN condition_coding cc2 ON cc2.condition_id = c2.id WHERE c2.patient_id = p.id AND c2.verification_status IS DISTINCT FROM 'refuted' AND c2.verification_status IS DISTINCT FROM 'entered-in-error' AND cc2.code IN ('59621000', 'I10'))",
+    "controls": [
+      "SELECT COUNT(*) FROM patient p WHERE p.id IN (SELECT c1.patient_id FROM condition c1 JOIN condition_coding cc1 ON cc1.condition_id = c1.id WHERE c1.verification_status IS DISTINCT FROM 'refuted' AND c1.verification_status IS DISTINCT FROM 'entered-in-error' AND cc1.code IN ('44054006', 'E11.9')) AND p.id IN (SELECT c2.patient_id FROM condition c2 JOIN condition_coding cc2 ON cc2.condition_id = c2.id WHERE c2.verification_status IS DISTINCT FROM 'refuted' AND c2.verification_status IS DISTINCT FROM 'entered-in-error' AND cc2.code IN ('59621000', 'I10'))"
+    ],
+    "wrong": [
+      { "query": "SELECT COUNT(*) FROM patient p JOIN condition c1 ON c1.patient_id = p.id JOIN condition_coding cc1 ON cc1.condition_id = c1.id WHERE c1.verification_status IS DISTINCT FROM 'refuted' AND c1.verification_status IS DISTINCT FROM 'entered-in-error' AND cc1.code IN ('44054006', 'E11.9') AND EXISTS (SELECT 1 FROM condition c2 JOIN condition_coding cc2 ON cc2.condition_id = c2.id WHERE c2.patient_id = p.id AND c2.verification_status IS DISTINCT FROM 'refuted' AND c2.verification_status IS DISTINCT FROM 'entered-in-error' AND cc2.code IN ('59621000', 'I10'))",
+        "errors": ["link"],
+        "obstructions": [
+          "c1.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] },
+      { "query": "SELECT COUNT(*) FROM patient p WHERE EXISTS (SELECT 1 FROM condition c1 JOIN condition_coding cc1 ON cc1.condition_id = c1.id WHERE c1.patient_id = p.id AND c1.verification_status IS DISTINCT FROM 'refuted' AND c1.verification_status IS DISTINCT FROM 'entered-in-error' AND cc1.code IN ('44054006', 'E11.9')) AND EXISTS (SELECT 1 FROM condition c2 JOIN condition_coding cc2 ON cc2.condition_id = c2.id WHERE c2.patient_id = p.id AND cc2.code IN ('59621000', 'I10'))",
+        "errors": ["validity"],
+        "obstructions": [
+          "condition as c2: its validity, written on c2, must be a condition of WHERE; when c2 is on the right side of a LEFT JOIN, of that join's ON instead"
+        ] },
+      { "query": "SELECT COUNT(*) FROM patient p JOIN condition c1 ON c1.patient_id = p.id JOIN condition_coding cc1 ON cc1.condition_id = c1.id WHERE cc1.code IN ('44054006', 'E11.9') AND EXISTS (SELECT 1 FROM condition c2 JOIN condition_coding cc2 ON cc2.condition_id = c2.id WHERE c2.patient_id = p.id AND cc2.code IN ('59621000', 'I10'))",
+        "errors": ["link", "validity"],
+        "obstructions": [
+          "condition as c1: its validity, written on c1, must be a condition of WHERE; when c1 is on the right side of a LEFT JOIN, of that join's ON instead",
+          "c1.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once",
+          "condition as c2: its validity, written on c2, must be a condition of WHERE; when c2 is on the right side of a LEFT JOIN, of that join's ON instead"
+        ] }
+    ] },
+
+  { "question": "How many patients had at least one inpatient encounter?",
+    "grain": "p.id",
+    "right": "SELECT COUNT(*) FROM patient p WHERE EXISTS (SELECT 1 FROM encounter e WHERE e.patient_id = p.id AND e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND e.class = 'inpatient')",
+    "controls": [
+      "SELECT COUNT(DISTINCT p.id) FROM patient p JOIN encounter e ON e.patient_id = p.id WHERE e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND e.class = 'inpatient'"
+    ],
+    "wrong": [
+      { "query": "SELECT COUNT(*) FROM patient p JOIN encounter e ON e.patient_id = p.id WHERE e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND e.class = 'inpatient'",
+        "errors": ["link"],
+        "obstructions": [
+          "e.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] },
+      { "query": "SELECT COUNT(*) FROM patient p WHERE EXISTS (SELECT 1 FROM encounter e WHERE e.patient_id = p.id AND e.class = 'inpatient')",
+        "errors": ["validity"],
+        "obstructions": [
+          "encounter as e: its validity, written on e, must be a condition of WHERE; when e is on the right side of a LEFT JOIN, of that join's ON instead"
+        ] },
+      { "query": "SELECT COUNT(*) FROM patient p JOIN encounter e ON e.patient_id = p.id WHERE e.class = 'inpatient'",
+        "errors": ["link", "validity"],
+        "obstructions": [
+          "encounter as e: its validity, written on e, must be a condition of WHERE; when e is on the right side of a LEFT JOIN, of that join's ON instead",
+          "e.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] }
+    ] },
+
+  { "question": "How many men born before 1960 had an emergency encounter?",
+    "grain": "p.id",
+    "right": "SELECT COUNT(*) FROM patient p WHERE p.gender = 'M' AND p.birth_date < '1960-01-01' AND p.id IN (SELECT e.patient_id FROM encounter e WHERE e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND e.class = 'emergency')",
+    "controls": [
+      "SELECT COUNT(*) FROM patient p WHERE p.gender = 'M' AND p.birth_date < '1960-01-01' AND EXISTS (SELECT 1 FROM encounter e WHERE e.patient_id = p.id AND e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND e.class = 'emergency')"
+    ],
+    "wrong": [
+      { "query": "SELECT COUNT(*) FROM patient p JOIN encounter e ON e.patient_id = p.id WHERE p.gender = 'M' AND p.birth_date < '1960-01-01' AND e.status IS DISTINCT FROM 'entered-in-error' AND e.status IS DISTINCT FROM 'cancelled' AND e.class = 'emergency'",
+        "errors": ["link"],
+        "obstructions": [
+          "e.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] },
+      { "query": "SELECT COUNT(*) FROM patient p WHERE p.gender = 'M' AND p.birth_date < '1960-01-01' AND p.id IN (SELECT e.patient_id FROM encounter e WHERE e.class = 'emergency')",
+        "errors": ["validity"],
+        "obstructions": [
+          "encounter as e: its validity, written on e, must be a condition of WHERE; when e is on the right side of a LEFT JOIN, of that join's ON instead"
+        ] },
+      { "query": "SELECT COUNT(*) FROM patient p JOIN encounter e ON e.patient_id = p.id WHERE p.gender = 'M' AND p.birth_date < '1960-01-01' AND e.class = 'emergency'",
+        "errors": ["link", "validity"],
+        "obstructions": [
+          "encounter as e: its validity, written on e, must be a condition of WHERE; when e is on the right side of a LEFT JOIN, of that join's ON instead",
+          "e.patient_id is not a key of its side of a JOIN, so a row of the grain can meet several rows there and be counted more than once"
+        ] }
+    ] }
+]
