@@ -1,0 +1,7 @@
+{ "relations": [
+    { "name": "patient", "columns": ["id"], "key": "id" },
+    { "name": "condition",
+      "columns": ["id", "patient_id", "verification_status"],
+      "key": "id",
+      "validity": "condition.verification_status IS DISTINCT FROM 'refuted'" },
+    { "name": "condition_coding", "columns": ["condition_id", "system", "code"] } ] }

@@ -12,12 +12,24 @@
 #   make opam       regenerate opam/clearwater.opam from dune-project
 #   make deps       add the opam repository of jwa-software to the active
 #                   switch and install the dependencies into it
+#   make compare    compare the semantics with PostgreSQL on random
+#                   databases and queries; the database is the one that
+#                   libpq's environment names (PGHOST, PGDATABASE, ...),
+#                   and its schema clearwater_comparison is dropped and
+#                   made again
 #
 # The dune commands run under `opam exec`, so that the tools of the active
 # switch are used also in a shell with no `opam env`.
 OPAM_EXEC := opam exec --
 
-.PHONY: build test lint fmt fmt-check clean opam deps
+# The seed of the random databases and queries of make compare, how many
+# databases, and how many queries on each; each can be set on the command
+# line, as make compare SEED=2.
+SEED ?= 1
+ROUNDS ?= 200
+QUERIES ?= 50
+
+.PHONY: build test lint fmt fmt-check clean opam deps compare
 
 build:
 	$(OPAM_EXEC) dune build
@@ -56,3 +68,9 @@ opam:
 deps:
 	opam repository add jwa-software git+https://github.com/jwa-software/opam-repository.git
 	CFLAGS=-std=gnu17 opam install --deps-only --with-dev-setup --yes ./opam/clearwater.opam
+
+compare:
+	$(OPAM_EXEC) dune exec test/comparison/comparison.exe -- \
+	  --seed $(SEED) --rounds $(ROUNDS) --queries $(QUERIES) \
+	  --signature test/comparison/signature.json \
+	  --interpretation test/comparison/interpretation.json
