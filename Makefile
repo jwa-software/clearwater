@@ -17,6 +17,9 @@
 #                   libpq's environment names (PGHOST, PGDATABASE, ...),
 #                   and its schema clearwater_comparison is dropped and
 #                   made again
+#   make record-comparison
+#                   run make compare and keep its output, with a record of
+#                   the run, in evaluation/results/comparison-seed-N/
 #
 # The dune commands run under `opam exec`, so that the tools of the active
 # switch are used also in a shell with no `opam env`.
@@ -29,7 +32,7 @@ SEED ?= 1
 ROUNDS ?= 200
 QUERIES ?= 50
 
-.PHONY: build test lint fmt fmt-check clean opam deps compare
+.PHONY: build test lint fmt fmt-check clean opam deps compare record-comparison
 
 build:
 	$(OPAM_EXEC) dune build
@@ -74,3 +77,32 @@ compare:
 	  --seed $(SEED) --rounds $(ROUNDS) --queries $(QUERIES) \
 	  --signature test/comparison/signature.json \
 	  --interpretation test/comparison/interpretation.json
+
+# record.txt is written before the run, so that a run that fails keeps it:
+# when the run started, on what, with which versions, from which commit and
+# whether anything was uncommitted, and the command that gives the run
+# again. It names neither the machine nor its user, and no path, which
+# would hold the user's name. Its commands are not echoed, since what they
+# give is in the file. The version of PostgreSQL is the first line
+# of output.txt, read from the server by the comparison. The sub-make is
+# silent, so that output.txt holds what the comparison prints and nothing
+# else; that is shown when the run ends, whether it fails or not.
+record-comparison:
+	mkdir -p evaluation/results/comparison-seed-$(SEED)
+	@{ \
+	  echo "started: $$(date -u '+%Y-%m-%d %H:%M:%S UTC')"; \
+	  echo "operating system: $$(uname -sr)"; \
+	  echo "processor: $$(sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -n 1), $$(grep -c '^processor' /proc/cpuinfo) logical processors"; \
+	  echo "memory: $$(sed -n 's/^MemTotal:[[:space:]]*//p' /proc/meminfo)"; \
+	  echo "Rocq: $$($(OPAM_EXEC) rocq --version | head -n 1)"; \
+	  echo "OCaml: $$($(OPAM_EXEC) ocaml -vnum)"; \
+	  echo "rocq-principia: $$(opam show rocq-principia --field=installed-version), commit $$(opam show rocq-principia --field=source-hash)"; \
+	  echo "commit: $$(git rev-parse HEAD)"; \
+	  echo "uncommitted changes: $$(if [ -z "$$(git status --porcelain)" ]; then echo no; else echo yes; fi)"; \
+	  echo "seed: $(SEED), rounds: $(ROUNDS), queries: $(QUERIES)"; \
+	  echo "command: make record-comparison SEED=$(SEED) ROUNDS=$(ROUNDS) QUERIES=$(QUERIES), with libpq's environment naming the database"; \
+	} > evaluation/results/comparison-seed-$(SEED)/record.txt
+	$(MAKE) -s --no-print-directory compare \
+	  > evaluation/results/comparison-seed-$(SEED)/output.txt \
+	  || { cat evaluation/results/comparison-seed-$(SEED)/output.txt; exit 1; }
+	cat evaluation/results/comparison-seed-$(SEED)/output.txt
