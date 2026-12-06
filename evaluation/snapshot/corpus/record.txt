@@ -1,0 +1,17 @@
+started: 2026-12-06 19:51:35 UTC
+operating system: Linux 7.3.3-300.fc45.x86_64
+processor: Intel(R) Core(TM) Ultra 9 285H, 16 logical processors
+memory: 98262280 kB
+Rocq: The Rocq Prover, version 9.3.0
+OCaml: 5.4.1
+rocq-principia: 0.19.1, commit c650f7985074321fd7dc2389260bccd7e01c18f4
+Java: openjdk version "25.0.5.1" 2026-11-17
+Synthea: 4.0.0, jar SHA-256 ed43c20ad40ba5c3bc724503a5af032715fe3c491620b766148e7c2361e6ecc1
+commit: 849ca9b804ea6f35e1e89a2b099daba06ece178a
+uncommitted changes: no
+seed: 1, population: 1000, invalid share: 5 %, coding share: 10 %
+command: make record-corpus SEED=1 POPULATION=1000 INVALID_SHARE=5 CODING_SHARE=10, with libpq's environment naming the database
+4bdb6bf81820862ae35509f8d9d0ab78829ca15021da64183e8859410dd4e661  patients.csv
+a849475e8a19bcb958986e2aa8852845f267e61f216b4e3a294e24526f19dc30  encounters.csv
+0a34d4a4333247ba943aa228dbfe1c90a9febb4b0a0795251ba474f8e03b0228  conditions.csv
+f7e0e441669be9e9419edd543976fcd25b8e7677ed2a1040a9cfaa9ff2ca90c4  medications.csv
