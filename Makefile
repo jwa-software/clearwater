@@ -28,7 +28,8 @@
 #                   again, and add the records marked invalid and the
 #                   second codings; needs psql
 #   make corpus     check the hand-written queries of evaluation/questions.json
-#                   and run them, read-only, on the data that make load loaded
+#                   and run them, read-only, on the data that make load loaded;
+#                   the time of each goes to evaluation/results/corpus/times.txt
 #   make record-corpus
 #                   make the data, load it, run make corpus, and keep the
 #                   output, with a record of the run, in
@@ -167,11 +168,16 @@ load:
 	  -v invalid_share=$(INVALID_SHARE) -v coding_share=$(CODING_SHARE) \
 	  -f evaluation/load.sql
 
+# The time of the check and of the run of each query goes to
+# evaluation/results/corpus/times.txt, apart from what the corpus prints,
+# since it differs from run to run.
 corpus:
+	mkdir -p evaluation/results/corpus
 	$(OPAM_EXEC) dune exec evaluation/corpus/corpus.exe -- \
 	  --signature evaluation/signature.json \
 	  --interpretation evaluation/interpretation.json \
-	  --questions evaluation/questions.json
+	  --questions evaluation/questions.json \
+	  --times evaluation/results/corpus/times.txt
 
 # As record-comparison, with the data made and loaded within the run, so
 # that the parameters in record.txt are those of the data that the corpus
