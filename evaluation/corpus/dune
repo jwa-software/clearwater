@@ -1,0 +1,10 @@
+; SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
+; SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+; The corpus of the evaluation: hand-written queries against the checker and
+; the data. It needs a database, so make test does not run it; make corpus
+; does. make builds it.
+
+(executable
+ (name corpus)
+ (libraries clearwater_trusted postgresql yojson))
